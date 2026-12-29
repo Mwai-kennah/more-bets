@@ -46,6 +46,7 @@ function getSettings(env = process.env) {
     publicKey,
     webhookSecret,
     webhookToken,
+    requireWebhookAuth: String(env.NODE_ENV || "development").trim().toLowerCase() === "production",
     callbackUrl,
     environment: secretKey.startsWith("sk_test_") ? "sandbox" : "live",
     minimum,
@@ -70,6 +71,10 @@ function verifyWebhookRequest({ rawBody = "", headers = {}, queryToken = "", set
   const headerLower = {};
   for (const [k, v] of Object.entries(headers || {})) {
     headerLower[k.toLowerCase()] = String(v || "");
+  }
+
+  if (settings.requireWebhookAuth && !settings.webhookSecret && !settings.webhookToken) {
+    return false;
   }
 
   if (settings.webhookToken) {

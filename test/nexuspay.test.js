@@ -131,3 +131,30 @@ test("initiates admin-approved B2C payouts via Makamesco Nexus Pay", async () =>
   assert.equal(sent.body.phoneNumber, "254712345678");
   assert.equal(sent.body.amount, 2500);
 });
+
+test("production rejects unsigned webhooks when neither NEXUSPAY_WEBHOOK_SECRET nor NEXUSPAY_WEBHOOK_TOKEN is set", () => {
+  const unsafeProd = nexuspay.getSettings({
+    NODE_ENV: "production",
+    NEXUSPAY_ENABLED: "true",
+    NEXUSPAY_SECRET_KEY: "sk_live_prod_key"
+  });
+  assert.equal(
+    nexuspay.verifyWebhookRequest({ rawBody: "{}", headers: {}, queryToken: "", settings: unsafeProd }),
+    false
+  );
+
+  const safeProd = nexuspay.getSettings({
+    NODE_ENV: "production",
+    NEXUSPAY_ENABLED: "true",
+    NEXUSPAY_SECRET_KEY: "sk_live_prod_key",
+    NEXUSPAY_WEBHOOK_TOKEN: "prod-random-token-123"
+  });
+  assert.equal(
+    nexuspay.verifyWebhookRequest({ rawBody: "{}", headers: {}, queryToken: "wrong", settings: safeProd }),
+    false
+  );
+  assert.equal(
+    nexuspay.verifyWebhookRequest({ rawBody: "{}", headers: {}, queryToken: "prod-random-token-123", settings: safeProd }),
+    true
+  );
+});
