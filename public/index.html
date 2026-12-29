@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121a22">
+  <meta name="description" content="MORE BETS — Simple Sportsbook, Jackpots, Aviator, and Games.">
+  <title>MORE BETS — Sports Betting, Aviator &amp; Games</title>
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <script src="/app.js?v=3" defer></script>
+  <script src="/sportsbook.js?v=3" defer></script>
+  <script src="/games.js?v=3" defer></script>
+</head>
+<body>
+<!-- ROW 1: CLEAN TOP HEADER -->
+<header class="topbar">
+  <a class="brand" href="#sports" data-view-link="sports">
+    <span class="brand-mark">MB</span>
+    <span class="brand-name">MORE<em>BETS</em></span>
+  </a>
+  <div class="account-area">
+    <button id="demo-pts-pill" class="credit-pill demo-pill hidden" type="button" title="Click to reset Demo PTS to 10,000">★ <b id="demo-pts-val">10,000</b> PTS</button>
+    <button id="credit-pill" class="credit-pill hidden" type="button" data-view="wallet" title="Wallet Balance">KSh <b id="credits">0.00</b></button>
+    <button class="top-icon-link" type="button" data-view="my-bets">My Bets <span id="nav-open-bets" class="nav-count hidden">0</span></button>
+    <button id="settings-btn" class="top-icon-link hidden" type="button">Profile</button>
+    <button class="btn-deposit" type="button" data-view="wallet">Deposit</button>
+    <button id="account-btn" class="top-icon-link top-signin" type="button">Sign in</button>
+    <button id="theme-toggle" class="theme-icon-btn" type="button" aria-pressed="false" title="Switch Light or Dark Mode">☀</button>
+  </div>
+</header>
+
+<!-- ROW 2: SIMPLE HORIZONTAL SUB-NAV -->
+<nav class="sub-nav" aria-label="Primary sections">
+  <div class="sub-nav-links">
+    <button class="nav-tab active" type="button" data-view="sports">Home</button>
+    <button class="nav-tab" type="button" data-view="live">Live (<span id="nav-live-count">0</span>)</button>
+    <button class="nav-tab" type="button" data-view="jackpot">Jackpots</button>
+    <button class="nav-tab" type="button" data-view="aviator">Aviator</button>
+    <button class="nav-tab" type="button" data-view="games">Games <span class="new-pill">New</span></button>
+    <button class="nav-tab" type="button" data-view="my-bets">My Bets</button>
+    <button class="nav-tab" type="button" data-view="wallet">Wallet</button>
+  </div>
+  <div class="sub-nav-right">
+    <span id="sb-feed-pill" class="feed-dot-pill"><span class="live-dot"></span> Online</span>
+    <div class="sub-search-box">
+      <label for="sb-search" class="sr-only">Search teams or leagues</label>
+      <input id="sb-search" type="search" placeholder="Search team or league…" autocomplete="off">
+    </div>
+  </div>
+</nav>
+
+<nav class="mobile-nav" aria-label="Mobile navigation">
+  <button class="mobile-nav-tab active" type="button" data-view="sports">Home</button>
+  <button class="mobile-nav-tab" type="button" data-view="live">Live <span id="mobile-live-count" class="live-badge">0</span></button>
+  <button class="mobile-nav-tab" type="button" data-view="jackpot">Jackpots</button>
+  <button class="mobile-nav-tab" type="button" data-view="aviator">Aviator</button>
+  <button class="mobile-nav-tab" type="button" data-view="games">Games</button>
+  <button class="mobile-nav-tab" type="button" data-view="my-bets">My Bets</button>
+</nav>
+
+<main>
+  <!-- SPORTSBOOK & LIVE VIEW -->
+  <section id="view-sports" class="app-view">
+    <div class="sb-shell simple-shell">
+      <!-- LEFT RAIL: SIMPLE ICON SPORTS & LEAGUES -->
+      <aside class="sb-sidebar simple-sidebar" aria-label="Sports and leagues">
+        <div id="sb-sports-list" class="simple-sport-list"></div>
+        <div class="simple-side-divider"></div>
+        <div class="sb-side-head">
+          <span class="simple-side-label">Top Leagues</span>
+          <button id="sb-clear-league" class="text-link hidden" type="button">Reset</button>
+        </div>
+        <div id="sb-leagues-list" class="simple-league-list"></div>
+        <div class="simple-side-divider"></div>
+        <div class="simple-feed-footer">
+          <p id="sb-feed-status">Live sports feed active.</p>
+          <button id="sb-refresh-feed" class="text-link" type="button">Refresh matches</button>
+        </div>
+      </aside>
+
+      <!-- CENTER: CLEAN BETIKA-STYLE FEED -->
+      <div class="sb-feed simple-feed">
+        <!-- SIMPLE TAB BAR + DROPDOWNS -->
+        <div class="simple-subtabs">
+          <div class="simple-tab-row" role="tablist">
+            <button class="simple-tab active" type="button" data-status="all">Highlights</button>
+            <button class="simple-tab" type="button" data-status="upcoming">Upcoming</button>
+            <button class="simple-tab" type="button" data-status="live">Live Now</button>
+            <button class="simple-tab" type="button" data-view="jackpot">Jackpots</button>
+            <button class="simple-tab" type="button" data-view="games">Games <span class="new-pill">New</span></button>
+          </div>
+          <div class="simple-dropdown-row">
+            <select id="sb-day-select" class="simple-select" aria-label="Choose day">
+              <option value="all">All Days</option>
+              <option value="today">Today</option>
+              <option value="tomorrow">Tomorrow</option>
+            </select>
+            <input id="sb-date-picker" class="simple-date-input" type="date" aria-label="Pick specific date" title="Pick a specific date">
+            <select id="sb-market-select" class="simple-select" aria-label="Choose main odds column">
+              <option value="1X2">1 × 2</option>
+              <option value="OU_25">Over / Under 2.5</option>
+              <option value="OU_15">Over / Under 1.5</option>
+              <option value="BTTS">GG / NG</option>
+              <option value="DOUBLE_CHANCE">Double Chance</option>
+              <option value="DNB">Draw No Bet</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- CLEAN COMPACT PROMO BANNER -->
+        <div class="simple-promo-banner">
+          <div class="simple-promo-left">
+            <span class="promo-tag">MORE BETS · 18+</span>
+            <h2>WIN BIG ON SPORTS, JACKPOTS &amp; AVIATOR</h2>
+            <p>Tap any odd to bet · 7 Instant Games &amp; Pick-13 Jackpot ready now</p>
+          </div>
+          <div class="simple-promo-btns">
+            <button class="btn-promo-play" type="button" data-view="aviator">Play Aviator ✈</button>
+            <button class="btn-promo-games" type="button" data-view="games">7 Games</button>
+          </div>
+        </div>
+
+        <div id="sb-active-filters" class="sb-active-filters hidden"></div>
+
+        <!-- TABLE COLUMN HEADER (Teams | 1 | X | 2) -->
+        <div class="simple-list-head">
+          <span>Teams</span>
+          <div id="sb-col-headers" class="simple-col-headers">
+            <span>1</span><span>X</span><span>2</span>
+          </div>
+        </div>
+
+        <!-- CLEAN MATCH ROWS -->
+        <div id="sb-fixtures" class="simple-fixtures" aria-live="polite">
+          <div class="sb-empty">Loading matches…</div>
+        </div>
+      </div>
+
+      <!-- RIGHT RAIL: ULTRA-SIMPLE BETSLIP (MATCHING SCREENSHOT) -->
+      <aside id="betslip-panel" class="betslip-panel simple-betslip" aria-label="Betslip">
+        <div class="simple-slip-tabs">
+          <button id="slip-type-single" class="simple-slip-tab active" type="button" data-bet-type="single">Normal (<span id="slip-count">0</span>)</button>
+          <button id="slip-type-multi" class="simple-slip-tab" type="button" data-bet-type="multi">Multi</button>
+          <button class="simple-slip-tab" type="button" data-view="my-bets">My Bets</button>
+          <button id="slip-close-mobile" class="modal-close-inline hidden" type="button" aria-label="Close">×</button>
+        </div>
+
+        <!-- EMPTY STATE: EXACT SIMPLE SHARED CODE LOADER -->
+        <div id="slip-empty-box" class="simple-slip-empty">
+          <p class="simple-slip-prompt">Do you have a shared betslip code? Enter it here.</p>
+          <input id="booking-code-input" class="simple-code-input" type="text" maxlength="10" placeholder="e.g. MB-7K4X" aria-label="Shared betslip code">
+          <button id="booking-load-btn" class="btn-lime full" type="button">Load Betslip</button>
+          <p class="simple-slip-tip">Or tap any odd on a match to start a new bet.</p>
+        </div>
+
+        <!-- ACTIVE PICKS STATE -->
+        <div id="slip-filled-box" class="simple-slip-filled hidden">
+          <div class="simple-slip-bar">
+            <span id="slip-mode-pill" class="simple-demo-pill">Demo PTS · Real KSh 🔒</span>
+            <button id="slip-clear" class="text-link" type="button">Clear all</button>
+          </div>
+
+          <div class="slip-mode-bar hidden" role="group" aria-label="Wagering mode">
+            <button id="slip-mode-demo" class="slip-mode-btn active" type="button" data-slip-mode="demo">DEMO</button>
+            <button id="slip-mode-real" class="slip-mode-btn locked" type="button" data-slip-mode="real">REAL 🔒</button>
+          </div>
+          <p id="slip-mode-hint" class="hidden"></p>
+
+          <div id="slip-items" class="slip-items"></div>
+
+          <div class="slip-stake-area">
+            <label for="slip-stake">AMOUNT (<span id="slip-currency-label">PTS</span>)</label>
+            <div class="stake-input">
+              <button id="slip-minus" type="button" aria-label="Decrease">−</button>
+              <input id="slip-stake" type="number" min="10" max="100000" step="10" value="100">
+              <span id="slip-unit-badge">PTS</span>
+              <button id="slip-plus" type="button" aria-label="Increase">+</button>
+            </div>
+            <div class="quick-stakes slip-quick-stakes">
+              <button type="button" data-slip-stake="50">50</button>
+              <button type="button" data-slip-stake="100">100</button>
+              <button type="button" data-slip-stake="250">250</button>
+              <button type="button" data-slip-stake="500">500</button>
+            </div>
+          </div>
+
+          <div class="slip-summary">
+            <div><span>Games</span><b id="slip-summary-legs">0</b></div>
+            <div><span>Total Odds</span><b id="slip-summary-odds">1.00</b></div>
+            <div id="slip-boost-row" class="hidden"><span>Bonus</span><b id="slip-summary-boost" class="result-good">+0%</b></div>
+            <div id="slip-excise-row" class="hidden"><span>Excise Duty</span><b id="slip-summary-excise">KSh 0</b></div>
+            <div id="slip-wht-row" class="hidden"><span>Withholding Tax</span><b id="slip-summary-wht">KSh 0</b></div>
+            <div class="slip-payout-row"><span>Possible Win</span><b id="slip-summary-payout">0 PTS</b></div>
+          </div>
+
+          <div id="booking-share-out" class="booking-share-out hidden"></div>
+          <button id="slip-submit" class="btn-lime full" type="button">Place Bet</button>
+          <button id="booking-create-btn" class="btn-subtle full" type="button">Share Betslip Code</button>
+        </div>
+
+        <p id="slip-notice" class="notice" aria-live="polite"></p>
+      </aside>
+    </div>
+
+    <div id="mobile-slip-bar" class="mobile-slip-bar hidden">
+      <div>
+        <strong id="mobile-slip-summary">0 picks · 1.00×</strong>
+        <small id="mobile-slip-payout">Possible win 0 PTS</small>
+      </div>
+      <button id="mobile-slip-open" class="btn-lime" type="button">Open Slip</button>
+    </div>
+  </section>
+
+  <!-- WEEKLY PICK-13 JACKPOT VIEW -->
+  <section id="view-jackpot" class="app-view hidden">
+    <section class="games-section">
+      <div class="jp-hero-banner">
+        <div>
+          <p class="eyebrow">MORE BETS JACKPOT</p>
+          <h2 id="jp-title">Pick-13 Mega Jackpot</h2>
+          <p class="hero-text" style="max-width:540px">Pick <strong>1</strong> (Home), <strong>X</strong> (Draw), or <strong>2</strong> (Away) for each match — or tap <strong>Auto Pick</strong> to fill instantly! Entry: <strong>99 PTS</strong>.</p>
+        </div>
+        <div class="jp-prize-box">
+          <small>GRAND PRIZE (DEMO)</small>
+          <strong id="jp-grand-prize">10,000,000 PTS</strong>
+          <div class="jp-hero-btns">
+            <button id="jp-auto-pick" class="btn-lime" type="button">Auto Pick (Easy)</button>
+            <button id="jp-clear" class="button button-outline" type="button">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="jp-tiers" class="jp-tiers-row"></div>
+      <div id="jp-matches-list" class="jp-matches-list">
+        <div class="sb-empty">Loading Jackpot matches…</div>
+      </div>
+
+      <div class="jp-submit-bar">
+        <div>
+          <strong id="jp-progress">0 / 13 picked</strong>
+          <small class="fine-print">Entry: 99 Demo PTS</small>
+        </div>
+        <div class="jp-submit-actions">
+          <span id="jp-notice" class="notice" aria-live="polite"></span>
+          <button id="jp-submit-btn" class="btn-lime" type="button">Place Jackpot Bet (99 PTS)</button>
+        </div>
+      </div>
+
+      <div class="games-history-wrap">
+        <div class="section-heading" style="margin-bottom:14px">
+          <div><p class="eyebrow">YOUR TICKETS</p><h3>My Jackpot Entries</h3></div>
+        </div>
+        <div id="jp-entries-list" class="tickets-grid">
+          <div class="sb-empty">Sign in and place a Jackpot bet to see it here.</div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- INSTANT CASINO GAMES LOBBY VIEW -->
+  <section id="view-games" class="app-view hidden">
+    <section class="games-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">EASY INSTANT GAMES</p>
+          <h2>Games</h2>
+        </div>
+        <p id="games-subtitle">Tap any game below to play immediately using your free Demo PTS.</p>
+      </div>
+
+      <div id="games-lobby-strip" class="games-lobby-strip" role="tablist" aria-label="Select a game"></div>
+
+      <div class="game-stage-shell">
+        <aside class="control-panel game-controls-panel">
+          <div class="game-ctrl-head">
+            <p id="gm-active-eyebrow" class="eyebrow">MINES</p>
+            <span class="gm-demo-badge">DEMO PTS</span>
+          </div>
+
+          <label id="gm-stake-label" for="gm-stake">BET AMOUNT (PTS)</label>
+          <div class="stake-input">
+            <button id="gm-stake-minus" type="button" aria-label="Decrease">−</button>
+            <input id="gm-stake" type="number" min="10" max="100000" step="10" value="100">
+            <span id="gm-stake-unit">PTS</span>
+            <button id="gm-stake-plus" type="button" aria-label="Increase">+</button>
+          </div>
+          <div class="quick-stakes">
+            <button type="button" data-gm-stake="50">50</button>
+            <button type="button" data-gm-stake="100">100</button>
+            <button type="button" data-gm-stake="250">250</button>
+            <button type="button" data-gm-stake="500">500</button>
+          </div>
+
+          <div class="control-divider"></div>
+
+          <div id="ctrl-mines" class="gm-ctrl-group">
+            <label for="mines-count">BOMBS (1–20)</label>
+            <div class="quick-stakes mines-presets">
+              <button type="button" data-mines-preset="1">1</button>
+              <button type="button" class="active" data-mines-preset="3">3</button>
+              <button type="button" data-mines-preset="5">5</button>
+              <button type="button" data-mines-preset="10">10</button>
+            </div>
+            <div class="stake-input" style="margin-top:8px">
+              <input id="mines-count" type="number" min="1" max="20" value="3">
+              <span>BOMBS</span>
+            </div>
+            <button id="mines-start-btn" class="btn-lime full" type="button" style="margin-top:14px">Start Game</button>
+            <button id="mines-cashout-btn" class="button button-cashout hidden" type="button">Take Win</button>
+          </div>
+
+          <div id="ctrl-dice" class="gm-ctrl-group hidden">
+            <label>CHOOSE</label>
+            <div class="cashout-mode">
+              <button id="dice-dir-over" class="cashout-mode-btn active" type="button" data-dice-dir="over">OVER</button>
+              <button id="dice-dir-under" class="cashout-mode-btn" type="button" data-dice-dir="under">UNDER</button>
+            </div>
+            <label for="dice-target">NUMBER: <b id="dice-target-label">50</b></label>
+            <input id="dice-target" class="gm-range" type="range" min="2" max="98" value="50">
+            <div class="gm-metric-row">
+              <div><small>CHANCE</small><b id="dice-win-chance">50%</b></div>
+              <div><small>WIN ODDS</small><b id="dice-mult-preview">1.96×</b></div>
+            </div>
+            <button id="dice-roll-btn" class="btn-lime full" type="button" style="margin-top:14px">Roll Dice</button>
+          </div>
+
+          <div id="ctrl-plinko" class="gm-ctrl-group hidden">
+            <label>RISK</label>
+            <div class="plinko-seg">
+              <button type="button" class="cashout-mode-btn" data-plinko-risk="low">LOW</button>
+              <button type="button" class="cashout-mode-btn active" data-plinko-risk="medium">MEDIUM</button>
+              <button type="button" class="cashout-mode-btn" data-plinko-risk="high">HIGH</button>
+            </div>
+            <label style="margin-top:12px">ROWS</label>
+            <div class="plinko-seg">
+              <button type="button" class="cashout-mode-btn" data-plinko-rows="8">8</button>
+              <button type="button" class="cashout-mode-btn active" data-plinko-rows="12">12</button>
+              <button type="button" class="cashout-mode-btn" data-plinko-rows="16">16</button>
+            </div>
+            <button id="plinko-drop-btn" class="btn-lime full" type="button" style="margin-top:14px">Drop Ball</button>
+          </div>
+
+          <div id="ctrl-wheel" class="gm-ctrl-group hidden">
+            <label>PICK A COLOR</label>
+            <div id="wheel-bet-grid" class="wheel-bet-grid">
+              <button type="button" class="wheel-bet-btn active" data-wheel-pick="red"><span>Red</span><b>2.50×</b></button>
+              <button type="button" class="wheel-bet-btn" data-wheel-pick="black"><span>Black</span><b>2.15×</b></button>
+              <button type="button" class="wheel-bet-btn" data-wheel-pick="gold"><span>Gold ★</span><b>5.50×</b></button>
+              <button type="button" class="wheel-bet-btn" data-wheel-pick="green"><span>Green 0</span><b>16.00×</b></button>
+              <button type="button" class="wheel-bet-btn" data-wheel-pick="odd"><span>Odd</span><b>1.95×</b></button>
+              <button type="button" class="wheel-bet-btn" data-wheel-pick="even"><span>Even</span><b>2.15×</b></button>
+            </div>
+            <button id="wheel-spin-btn" class="btn-lime full" type="button" style="margin-top:14px">Spin Wheel</button>
+          </div>
+
+          <div id="ctrl-penalty" class="gm-ctrl-group hidden">
+            <p class="fine-print">Tap any corner of the goal to shoot. Score to multiply your win, or tap <strong>Take Win</strong> anytime!</p>
+            <button id="penalty-start-btn" class="btn-lime full" type="button" style="margin-top:10px">Start Shootout</button>
+            <button id="penalty-cashout-btn" class="button button-cashout hidden" type="button">Take Win</button>
+          </div>
+
+          <div id="ctrl-limbo" class="gm-ctrl-group hidden">
+            <label for="limbo-target">TARGET ODDS</label>
+            <div class="stake-input">
+              <input id="limbo-target" type="number" min="1.05" max="1000" step="0.05" value="2.00">
+              <span>×</span>
+            </div>
+            <div class="quick-stakes" style="margin-top:8px">
+              <button type="button" data-limbo-preset="1.5">1.5×</button>
+              <button type="button" data-limbo-preset="2">2×</button>
+              <button type="button" data-limbo-preset="5">5×</button>
+              <button type="button" data-limbo-preset="20">20×</button>
+            </div>
+            <div class="gm-metric-row" style="margin-top:10px">
+              <div><small>CHANCE</small><b id="limbo-chance">49.00%</b></div>
+              <div><small>POSSIBLE WIN</small><b id="limbo-payout">200 PTS</b></div>
+            </div>
+            <button id="limbo-play-btn" class="btn-lime full" type="button" style="margin-top:14px">Play</button>
+          </div>
+
+          <div id="ctrl-hilo" class="gm-ctrl-group hidden">
+            <p class="fine-print">Guess if the next card is <strong>Higher</strong> or <strong>Lower</strong>. Tap <strong>Take Win</strong> anytime!</p>
+            <button id="hilo-start-btn" class="btn-lime full" type="button" style="margin-top:10px">Deal Card</button>
+            <button id="hilo-cashout-btn" class="button button-cashout hidden" type="button">Take Win</button>
+          </div>
+
+          <p id="gm-notice" class="notice" aria-live="polite" style="margin-top:12px"></p>
+        </aside>
+
+        <div class="flight-panel game-board-panel">
+          <div class="panel-top">
+            <span class="live-dot"></span>
+            <span id="gm-stage-title">MINES</span>
+            <button id="gm-sfx-toggle" class="sound-toggle" type="button" aria-pressed="false" style="margin-left:auto">SFX OFF</button>
+            <span id="gm-seed-preview" class="panel-id" style="margin-left:10px">FAIR RNG</span>
+          </div>
+
+          <div id="stage-mines" class="gm-stage">
+            <div class="mines-hud">
+              <div><small>CURRENT</small><b id="mines-curr-mult">1.00×</b></div>
+              <div><small>NEXT GEM</small><b id="mines-next-mult">1.10×</b></div>
+              <div><small>WIN</small><b id="mines-curr-payout">0 PTS</b></div>
+            </div>
+            <div id="mines-grid" class="mines-grid" aria-label="Mines board"></div>
+          </div>
+
+          <div id="stage-dice" class="gm-stage hidden">
+            <div class="dice-big-readout">
+              <span class="eyebrow">RESULT</span>
+              <strong id="dice-result-num">50.00</strong>
+              <span id="dice-result-tag" class="gm-result-tag">Move slider &amp; tap Roll</span>
+            </div>
+            <div class="dice-track-wrap">
+              <div id="dice-track" class="dice-track">
+                <div id="dice-win-zone" class="dice-win-zone"></div>
+                <div id="dice-marker" class="dice-marker hidden">50.00</div>
+              </div>
+              <div class="dice-scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+            </div>
+          </div>
+
+          <div id="stage-plinko" class="gm-stage hidden">
+            <div class="plinko-wrap">
+              <canvas id="plinko-canvas" width="560" height="390"></canvas>
+              <div id="plinko-buckets" class="plinko-buckets"></div>
+            </div>
+          </div>
+
+          <div id="stage-wheel" class="gm-stage hidden">
+            <div class="wheel-stage-inner">
+              <div class="wheel-pointer" aria-hidden="true">▼</div>
+              <canvas id="wheel-canvas" width="340" height="340"></canvas>
+              <div id="wheel-result-banner" class="gm-result-tag">Pick a color and tap Spin</div>
+            </div>
+          </div>
+
+          <div id="stage-penalty" class="gm-stage hidden">
+            <div id="penalty-ladder" class="penalty-ladder"></div>
+            <div class="penalty-pitch">
+              <div class="penalty-goal">
+                <div id="penalty-keeper" class="penalty-keeper">🧤</div>
+                <button type="button" class="penalty-zone pz-tl" data-penalty-zone="top-left">TOP LEFT</button>
+                <button type="button" class="penalty-zone pz-tr" data-penalty-zone="top-right">TOP RIGHT</button>
+                <button type="button" class="penalty-zone pz-c" data-penalty-zone="center">CENTER</button>
+                <button type="button" class="penalty-zone pz-bl" data-penalty-zone="bottom-left">LOW LEFT</button>
+                <button type="button" class="penalty-zone pz-br" data-penalty-zone="bottom-right">LOW RIGHT</button>
+              </div>
+              <div id="penalty-ball" class="penalty-ball">⚽</div>
+            </div>
+            <div id="penalty-status" class="gm-result-tag">Tap Start Shootout, then pick a corner!</div>
+          </div>
+
+          <div id="stage-limbo" class="gm-stage hidden">
+            <div class="limbo-display">
+              <span class="eyebrow">RESULT</span>
+              <strong id="limbo-result-num">1.00×</strong>
+              <span id="limbo-result-tag" class="gm-result-tag">Beat your target to win</span>
+            </div>
+          </div>
+
+          <div id="stage-hilo" class="gm-stage hidden">
+            <div class="hilo-hud">
+              <div><small>STREAK</small><b id="hilo-streak">0</b></div>
+              <div><small>ODDS</small><b id="hilo-mult">1.00×</b></div>
+              <div><small>WIN</small><b id="hilo-payout">0 PTS</b></div>
+            </div>
+            <div class="hilo-table">
+              <div id="hilo-card" class="playing-card">
+                <span class="card-corner top">?</span>
+                <span class="card-suit">♠</span>
+                <span class="card-corner bottom">?</span>
+              </div>
+              <div class="hilo-choice-col">
+                <button id="hilo-btn-higher" class="hilo-action-btn higher" type="button" disabled>
+                  <span>▲ HIGHER</span>
+                  <b id="hilo-higher-odds">—</b>
+                </button>
+                <button id="hilo-btn-lower" class="hilo-action-btn lower" type="button" disabled>
+                  <span>▼ LOWER</span>
+                  <b id="hilo-lower-odds">—</b>
+                </button>
+              </div>
+            </div>
+            <div id="hilo-history-ribbon" class="hilo-ribbon"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="games-history-wrap">
+        <div class="section-heading" style="margin-bottom:14px">
+          <div><p class="eyebrow">RECENT PLAYS</p><h3>Game History</h3></div>
+          <div id="gm-summary-pills" class="gm-summary-pills"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ROUND</th><th>GAME</th><th>BET</th><th>ODDS</th><th>WIN</th><th>HASH</th></tr></thead>
+            <tbody id="gm-history-body"><tr><td colspan="6" class="empty">Sign in and play any game to see your history.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- AVIATOR VIEW -->
+  <section id="view-aviator" class="app-view hidden">
+    <section id="experience" class="sim-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">AVIATOR</p><h2>Flight Deck</h2></div>
+        <p>Watch the plane fly and cash out before it flies away.</p>
+      </div>
+      <div class="sim-layout">
+        <div class="flight-panel">
+          <div class="panel-top"><span class="live-dot"></span><span>AVIATOR</span><span class="panel-id">MORE BETS</span></div>
+          <div class="flight-display"><div class="grid-lines"></div><svg class="flight-graph" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path id="flight-line" d="M35 440" /></svg><div id="flyaway-label" class="flyaway-label" aria-live="polite">FLEW AWAY</div><div class="altitude">ALTITUDE <b id="altitude-value">0 FT</b></div><div id="multiplier" class="multiplier">1.00<span>×</span></div><div id="flight-status" class="flight-status">WAITING FOR NEXT ROUND</div><div id="plane" class="plane idle-plane" aria-hidden="true">✈</div><div class="horizon"></div></div>
+          <div class="flight-footer"><button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="false">SOUND OFF</button><span>ENGINE <b>READY</b></span><span>MODE <b id="aviator-mode-label">PRE-LAUNCH</b></span></div>
+        </div>
+        <aside class="control-panel">
+          <p class="eyebrow">BET CONTROLS</p><label for="stake">AMOUNT (KSh)</label>
+          <div class="stake-input"><button id="minus" type="button" aria-label="Decrease">−</button><input id="stake" type="number" min="1" max="1000000" value="100"><span>KSh</span><button id="plus" type="button" aria-label="Increase">+</button></div>
+          <div class="quick-stakes"><button type="button" data-stake="10">10</button><button type="button" data-stake="25">25</button><button type="button" data-stake="50">50</button><button type="button" data-stake="100">100</button></div>
+          <div class="control-divider"></div>
+          <div class="cashout-mode" role="group" aria-label="Cash-out mode">
+            <button id="auto-mode" class="cashout-mode-btn active" type="button" aria-pressed="true">AUTO</button>
+            <button id="manual-mode" class="cashout-mode-btn" type="button" aria-pressed="false">MANUAL</button>
+          </div>
+          <div id="auto-cashout-control">
+            <label for="auto-cashout">AUTO CASH OUT</label>
+            <div class="stake-input"><input id="auto-cashout" type="number" min="1.01" max="70" step="0.01" value="2.00"><span>×</span></div>
+          </div>
+          <p id="manual-cashout-note" class="fine-print hidden">Tap Cash Out while the plane is flying.</p>
+          <div class="control-divider"></div>
+          <div class="estimate"><span>WALLET BALANCE</span><b>KSh <span id="aviator-wallet-balance">0.00</span></b></div>
+          <button id="launch" class="button button-launch" disabled>Sign in to fly <span>↗</span></button>
+          <button class="button button-outline full" type="button" data-view="wallet">Open Wallet</button>
+          <p id="notice" class="notice" aria-live="polite"></p>
+        </aside>
+      </div>
+    </section>
+  </section>
+
+  <!-- MY BETS VIEW -->
+  <section id="view-my-bets" class="app-view hidden">
+    <section class="activity-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">MY TICKETS</p>
+          <h2>My Bets</h2>
+        </div>
+        <p id="mybets-subtitle">View your open and settled bets. Tap <strong>Simulate Result</strong> or <strong>Cash Out</strong> on any open demo ticket.</p>
+      </div>
+
+      <div id="sb-bets-summary" class="history-summary hidden" aria-label="Bet summary">
+        <div><small>ALL BETS</small><b id="sb-stat-total">0</b></div>
+        <div><small>OPEN</small><b id="sb-stat-open">0</b></div>
+        <div><small>WON / LOST</small><b id="sb-stat-wl">0 / 0</b></div>
+        <div><small id="sb-stat-net-label">NET (PTS)</small><b id="sb-stat-net">0</b></div>
+      </div>
+
+      <div class="mybets-toolbar">
+        <div class="sb-status-tabs" role="tablist">
+          <button class="sb-tab active" type="button" data-bet-filter="all">All</button>
+          <button class="sb-tab" type="button" data-bet-filter="open">Open</button>
+          <button class="sb-tab" type="button" data-bet-filter="settled">Settled</button>
+        </div>
+        <button id="refresh-my-bets" class="button button-outline" type="button">Refresh</button>
+      </div>
+
+      <div id="my-bets-list" class="tickets-grid">
+        <div class="sb-empty">Sign in to see your bets.</div>
+      </div>
+    </section>
+
+    <section id="activity" class="activity-section activity-alt">
+      <div class="section-heading">
+        <div><p class="eyebrow">AVIATOR</p><h2>Flight History</h2></div>
+      </div>
+      <div id="history-summary" class="history-summary hidden">
+        <div><small>ROUNDS</small><b id="history-rounds">0</b></div>
+        <div><small>WINS</small><b id="history-wins" class="result-good">0</b></div>
+        <div><small>LOSSES</small><b id="history-losses" class="result-low">0</b></div>
+        <div><small>NET (KSh)</small><b id="history-net">0.00</b></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>BET</th><th>RESULT</th><th>CRASH</th><th>NET (KSh)</th><th>DATE</th></tr></thead>
+          <tbody id="history"><tr><td colspan="6" class="empty">Sign in to view your flight log.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <!-- WALLET VIEW -->
+  <section id="view-wallet" class="app-view hidden">
+    <section class="wallet-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">M-PESA WALLET</p>
+          <h2>Deposit &amp; Withdraw</h2>
+        </div>
+      </div>
+
+      <div class="wallet-hero-card">
+        <div>
+          <small>YOUR WALLET BALANCE</small>
+          <strong class="wallet-big-balance">KSh <span id="wallet-balance">0.00</span></strong>
+          <p id="wallet-subtitle" class="fine-print">Demo PTS practice bets are separate and never deduct from your real KSh wallet.</p>
+        </div>
+        <div id="wallet-mode-pill" class="wallet-status-pill">REAL WAGERING: LOCKED</div>
+      </div>
+
+      <div class="wallet-grid">
+        <div class="deposit-box">
+          <p class="eyebrow">M-PESA DEPOSIT</p>
+          <p id="deposit-availability" class="fine-print" aria-live="polite">Sign in to deposit instantly via M-Pesa.</p>
+          <form id="deposit-form">
+            <label for="deposit-phone">M-PESA PHONE NUMBER</label>
+            <div class="stake-input"><input id="deposit-phone" type="tel" placeholder="0712345678" required><span>KE</span></div>
+            <label for="deposit-amount" style="margin-top:10px">AMOUNT (KSh)</label>
+            <div class="stake-input"><input id="deposit-amount" type="number" min="10" max="150000" step="1" value="100" required><span>KSh</span></div>
+            <div class="quick-stakes" style="margin-top:8px">
+              <button type="button" data-dep-amount="100">100</button>
+              <button type="button" data-dep-amount="500">500</button>
+              <button type="button" data-dep-amount="1000">1,000</button>
+              <button type="button" data-dep-amount="5000">5,000</button>
+            </div>
+            <button id="deposit-submit" class="btn-lime full" type="submit" style="margin-top:12px">Deposit via M-Pesa</button>
+          </form>
+          <div id="deposit-status" class="notice" aria-live="polite"></div>
+          <div id="deposit-history" class="deposit-history"></div>
+        </div>
+
+        <div class="deposit-box">
+          <p class="eyebrow">M-PESA WITHDRAWAL</p>
+          <p id="withdrawal-availability" class="fine-print" aria-live="polite">Sign in to check withdrawal availability.</p>
+          <form id="withdrawal-form">
+            <label for="withdrawal-phone">M-PESA PHONE NUMBER</label>
+            <div class="stake-input"><input id="withdrawal-phone" type="tel" placeholder="0712345678" required><span>KE</span></div>
+            <label for="withdrawal-amount" style="margin-top:10px">AMOUNT (KSh)</label>
+            <div class="stake-input"><input id="withdrawal-amount" type="number" min="100" max="10000" step="1" value="100" required><span>KSh</span></div>
+            <button id="withdrawal-submit" class="button button-dark full" type="submit" style="margin-top:12px">Withdraw to M-Pesa</button>
+          </form>
+          <div id="withdrawal-status" class="notice" aria-live="polite"></div>
+          <div id="withdrawal-history" class="deposit-history"></div>
+          <div id="refund-history" class="deposit-history"></div>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<footer>
+  <a class="brand footer-brand" href="#sports" data-view-link="sports"><span class="brand-mark">MB</span><span class="brand-name">MORE<em>BETS</em></span></a>
+  <div class="footer-center">
+    <p id="footer-compliance-text">18+ Play Responsibly. Demo PTS have zero cash value; real-money wagering remains locked until configured in .env.</p>
+    <div class="footer-legal-links">
+      <button type="button" class="footer-legal-link" data-legal-doc="terms">Terms &amp; Conditions</button>
+      <span>·</span>
+      <button type="button" class="footer-legal-link" data-legal-doc="privacy">Privacy Policy</button>
+      <span>·</span>
+      <button type="button" class="footer-legal-link" data-legal-doc="responsible">18+ Responsible Gaming</button>
+    </div>
+  </div>
+  <span>© 2026 MORE BETS</span>
+</footer>
+
+<!-- LEGAL & RESPONSIBLE GAMING MODAL -->
+<div id="legal-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+  <div class="modal-card modal-wide">
+    <button id="close-legal-modal" class="modal-close" type="button" aria-label="Close">×</button>
+    <p id="legal-modal-eyebrow" class="eyebrow">COMPLIANCE</p>
+    <h2 id="legal-modal-title">Terms &amp; Conditions</h2>
+    <div id="legal-modal-body" class="legal-modal-body"></div>
+  </div>
+</div>
+
+<!-- MATCH MARKETS MODAL -->
+<div id="markets-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="markets-modal-title">
+  <div class="modal-card modal-wide">
+    <button id="close-markets-modal" class="modal-close" type="button" aria-label="Close">×</button>
+    <p id="markets-modal-league" class="eyebrow">LEAGUE</p>
+    <h2 id="markets-modal-title">All Markets</h2>
+    <p id="markets-modal-meta" class="fine-print"></p>
+    <div id="markets-modal-body" class="markets-modal-body"></div>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-card">
+    <button id="close-modal" class="modal-close" type="button" aria-label="Close">×</button>
+    <p class="eyebrow">MORE BETS ACCOUNT</p>
+    <h2 id="modal-title">Sign in</h2>
+    <div id="auth-tabs" class="tabs"><button class="tab active" type="button" data-tab="login">Sign in</button><button class="tab" type="button" data-tab="register">Register</button></div>
+    <form id="auth-form">
+      <div id="name-field" class="field hidden"><label for="name">YOUR NAME</label><input id="name" maxlength="48" autocomplete="name"></div>
+      <div class="field"><label for="email">EMAIL</label><input id="email" type="email" required autocomplete="email"></div>
+      <div id="phone-field" class="field hidden"><label for="phone">PHONE (OPTIONAL)</label><input id="phone" type="tel" autocomplete="tel" placeholder="+254712345678"></div>
+      <div class="field"><label for="password">PASSWORD</label><input id="password" type="password" required minlength="10" autocomplete="current-password"></div>
+      <p id="auth-error" class="notice"></p>
+      <button class="btn-lime full" type="submit" id="auth-submit">Sign in</button>
+      <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
+    </form>
+    <section id="recovery-view" class="hidden">
+      <form id="recovery-request-form">
+        <div class="field"><label for="recovery-channel">SEND CODE TO</label><select id="recovery-channel"><option value="email">Email</option><option value="phone">Phone (SMS)</option></select></div>
+        <div class="field"><label for="recovery-identifier">EMAIL OR PHONE</label><input id="recovery-identifier" required autocomplete="email"></div>
+        <p id="recovery-request-notice" class="notice" aria-live="polite"></p>
+        <button class="btn-lime full" type="submit">Send code</button>
+      </form>
+      <form id="recovery-reset-form" class="hidden">
+        <p id="recovery-reset-notice" class="notice" aria-live="polite"></p>
+        <div class="field"><label for="recovery-code">6-DIGIT CODE</label><input id="recovery-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
+        <div class="field"><label for="recovery-new-password">NEW PASSWORD</label><input id="recovery-new-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
+        <div class="field"><label for="recovery-confirm-password">CONFIRM PASSWORD</label><input id="recovery-confirm-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
+        <p id="recovery-error" class="notice" aria-live="polite"></p>
+        <button class="btn-lime full" type="submit">Reset password</button>
+        <button id="recovery-back" class="text-button" type="button">Back</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settings-panel" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-card">
+    <button id="close-settings" class="modal-close" type="button" aria-label="Close">×</button>
+    <p class="eyebrow">PROFILE</p>
+    <h2 id="settings-title">Account settings</h2>
+    <h3>Verify phone number</h3>
+    <p id="phone-status" class="form-note">Verify your phone number for SMS recovery &amp; M-Pesa.</p>
+    <form id="phone-request-form">
+      <div class="field"><label for="settings-phone">PHONE NUMBER</label><input id="settings-phone" type="tel" required autocomplete="tel" placeholder="+254712345678"></div>
+      <div class="field"><label for="phone-current-password">CURRENT PASSWORD</label><input id="phone-current-password" type="password" required autocomplete="current-password"></div>
+      <p id="phone-request-notice" class="notice" aria-live="polite"></p>
+      <button class="btn-lime full" type="submit">Send verification code</button>
+    </form>
+    <form id="phone-verify-form" class="hidden">
+      <p id="phone-verify-notice" class="notice" aria-live="polite"></p>
+      <div class="field"><label for="phone-code">6-DIGIT CODE</label><input id="phone-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
+      <p id="phone-verify-error" class="notice" aria-live="polite"></p>
+      <button class="btn-lime full" type="submit">Verify phone</button>
+      <button id="phone-change" class="text-button" type="button">Change phone</button>
+    </form>
+    <hr>
+    <h3>Change password</h3>
+    <form id="password-form">
+      <div class="field"><label for="current-password">CURRENT PASSWORD</label><input id="current-password" type="password" required autocomplete="current-password"></div>
+      <div class="field"><label for="new-password">NEW PASSWORD</label><input id="new-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
+      <div class="field"><label for="confirm-password">CONFIRM PASSWORD</label><input id="confirm-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
+      <p id="password-notice" class="notice" aria-live="polite"></p>
+      <button class="btn-lime full" type="submit">Update password</button>
+    </form>
+  </div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="admin-panel" class="admin-panel hidden">
+  <div class="admin-head">
+    <div><p class="eyebrow">OPERATIONS</p><h2>Admin overview</h2></div>
+    <div><button id="close-admin" class="button button-outline" type="button">Close</button> <button id="admin-signout" class="button button-dark" type="button">Sign out</button></div>
+  </div>
+  <div class="admin-stats admin-stats-4">
+    <div><small>USERS</small><b id="admin-users">—</b></div>
+    <div><small>SPORTS TICKETS</small><b id="admin-sports-bets">—</b></div>
+    <div><small>FLIGHTS</small><b id="admin-rounds">—</b></div>
+    <div><small>WALLET (KSh)</small><b id="admin-credits">—</b></div>
+  </div>
+  <h3>Active matches (settle)</h3>
+  <div id="admin-sports-fixtures" class="admin-list"></div>
+  <p id="admin-sports-notice" class="notice" aria-live="polite"></p>
+  <h3>Recent tickets</h3>
+  <div id="admin-sports-tickets" class="admin-list"></div>
+  <h3>Withdrawals</h3>
+  <div id="admin-withdrawals" class="admin-list"></div>
+  <h3>Refunds</h3>
+  <div id="admin-refund-operations" class="admin-list"></div>
+  <h3>Deposits</h3>
+  <div id="admin-refunds" class="admin-list"></div>
+  <p id="admin-finance-notice" class="notice" aria-live="polite"></p>
+  <h3>Accounts</h3>
+  <div id="admin-list" class="admin-list"></div>
+</div>
+</body>
+</html>

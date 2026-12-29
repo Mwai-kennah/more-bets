@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: more-bets
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: more-bets-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY_HOPS
+        value: 1
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SPORTS_PROVIDER
+        value: auto
+      - key: API_FOOTBALL_KEY
+        sync: false
+      - key: ODDS_API_KEY
+        sync: false
+      - key: NEXUSPAY_ENABLED
+        value: "true"
+      - key: NEXUSPAY_BASE_URL
+        value: https://mpesa.makamescopay.com
+      - key: NEXUSPAY_SECRET_KEY
+        sync: false
+      - key: NEXUSPAY_WEBHOOK_SECRET
+        sync: false
+      - key: NEXUSPAY_WEBHOOK_TOKEN
+        generateValue: true
+      - key: NEXUSPAY_B2C_ENABLED
+        value: "true"
+      - key: REAL_WAGERING_ENABLED
+        value: "false"
+      - key: BCLB_LICENSE_NUMBER
+        sync: false
+      - key: OPERATOR_LEGAL_NAME
+        value: MORE BETS

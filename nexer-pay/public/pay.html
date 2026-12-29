@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070d12">
+  <title>Nexer Pay — Hosted Checkout</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/pay.js" defer></script>
+</head>
+<body class="checkout-page">
+  <div id="checkout-loading" class="card">Loading Nexer Pay checkout…</div>
+
+  <div id="checkout-error-card" class="card hidden">
+    <span class="eyebrow">NEXER PAY CHECKOUT</span>
+    <h2>Payment Link Unavailable</h2>
+    <p id="checkout-error-msg" class="lookup-note"></p>
+    <a class="btn btn-primary" href="/">Go to Nexer Pay</a>
+  </div>
+
+  <div id="checkout-shell" class="checkout-shell hidden">
+    <!-- LEFT SUMMARY -->
+    <section class="card checkout-summary">
+      <div class="brand-lockup compact">
+        <span class="brand-icon">NP</span>
+        <div>
+          <strong>NEXER PAY</strong>
+          <small id="co-env">SANDBOX HOSTED CHECKOUT</small>
+        </div>
+      </div>
+
+      <div>
+        <span class="eyebrow">PAYING</span>
+        <h2 id="co-merchant-name" style="margin:6px 0 2px">Merchant</h2>
+        <small id="co-merchant-tag" class="lookup-note">@merchant</small>
+      </div>
+
+      <div>
+        <span class="eyebrow">FOR</span>
+        <h3 id="co-title" style="margin:6px 0 4px">Order</h3>
+        <p id="co-desc" class="lookup-note"></p>
+      </div>
+
+      <div>
+        <span class="eyebrow">AMOUNT DUE</span>
+        <div id="co-amount-display" class="checkout-amount">KSh 0</div>
+      </div>
+
+      <div class="lookup-note">Secured by Nexer Pay Checkout. Receipts are issued immediately upon confirmation.</div>
+    </section>
+
+    <!-- RIGHT PAYMENT FORM -->
+    <section id="co-form-card" class="card">
+      <h3>Choose Payment Method</h3>
+      <div id="co-method-tabs" class="method-tabs" role="tablist"></div>
+
+      <form id="co-form" class="stack-form">
+        <div id="co-custom-amount-field" class="field hidden">
+          <label for="co-custom-amount">ENTER AMOUNT (KSh)</label>
+          <input id="co-custom-amount" type="number" min="10" max="500000" step="1" placeholder="1000">
+        </div>
+
+        <div class="field">
+          <label for="co-payer-name">YOUR NAME</label>
+          <input id="co-payer-name" required maxlength="60" placeholder="Jane Doe">
+        </div>
+
+        <!-- M-PESA / AIRTEL FIELDS -->
+        <div id="co-mobile-fields" class="field">
+          <label for="co-phone" id="co-phone-label">M-PESA PHONE NUMBER</label>
+          <input id="co-phone" type="tel" placeholder="0712345678">
+        </div>
+
+        <!-- CARD FIELDS -->
+        <div id="co-card-fields" class="stack-form hidden">
+          <div class="field">
+            <label for="co-card-number">CARD NUMBER</label>
+            <input id="co-card-number" inputmode="numeric" maxlength="19" placeholder="4242 4242 4242 4242">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="co-card-expiry">EXPIRY (MM/YY)</label>
+              <input id="co-card-expiry" maxlength="5" placeholder="12/28">
+            </div>
+            <div class="field">
+              <label for="co-card-cvc">CVC</label>
+              <input id="co-card-cvc" inputmode="numeric" maxlength="4" placeholder="123">
+            </div>
+          </div>
+        </div>
+
+        <!-- NEXER WALLET FIELDS -->
+        <div id="co-wallet-fields" class="stack-form hidden">
+          <p id="co-wallet-status" class="lookup-note"></p>
+          <div id="co-wallet-pin-wrap" class="field hidden">
+            <label for="co-wallet-pin">4-DIGIT NEXER WALLET PIN</label>
+            <input id="co-wallet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••">
+          </div>
+        </div>
+
+        <p id="co-notice" class="notice error" aria-live="polite"></p>
+        <button id="co-submit" class="btn btn-primary full" type="submit">Pay Now</button>
+      </form>
+    </section>
+
+    <!-- M-PESA PENDING WAITING CARD -->
+    <section id="co-pending-card" class="card hidden">
+      <span class="eyebrow">M-PESA STK PUSH SENT</span>
+      <h2 style="margin:6px 0 10px">Check your phone</h2>
+      <p id="co-pending-msg" class="lookup-note" style="font-size:14px;line-height:1.6">Enter your M-Pesa PIN on your phone to authorize this payment. This page updates automatically once Safaricom confirms.</p>
+      <div style="margin-top:16px">
+        <button id="co-cancel-wait" class="btn btn-ghost btn-sm" type="button">Try a different method</button>
+      </div>
+    </section>
+
+    <!-- SUCCESS RECEIPT -->
+    <section id="co-success-card" class="card printable-receipt hidden">
+      <div class="success-check">✓</div>
+      <span class="eyebrow">PAYMENT CONFIRMED</span>
+      <h2 style="margin:6px 0 12px">Thank you!</h2>
+      <div id="co-receipt-rows" class="receipt-grid"></div>
+      <div class="no-print" style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+        <a id="co-return-btn" class="btn btn-primary hidden" href="#">Return to MORE BETS →</a>
+        <button id="co-print-receipt" class="btn btn-secondary" type="button">Print / Save PDF Receipt</button>
+        <a class="btn btn-ghost" href="/">Open Nexer Pay</a>
+        <button id="co-pay-again" class="btn btn-ghost" type="button">Make Another Payment</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

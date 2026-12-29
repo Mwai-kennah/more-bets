@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070d12">
+  <title>Nexer Pay — Digital Wallet &amp; Hosted Checkout</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <!-- AUTH / LANDING SCREEN -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-hero">
+      <div class="brand-lockup">
+        <span class="brand-icon">NP</span>
+        <div>
+          <strong>NEXER PAY</strong>
+          <small>DIGITAL WALLET · HOSTED CHECKOUT</small>
+        </div>
+      </div>
+      <h1>Send, pay &amp; get paid <em>instantly.</em></h1>
+      <p class="hero-lead">Your modern Kenyan digital wallet. Send free P2P transfers with <code>@nexertag</code>, top up via M-Pesa, Card, or Airtel Money, buy KPLC tokens &amp; airtime, and share hosted checkout links in seconds.</p>
+      <div class="hero-pills">
+        <span>⚡ Free P2P Transfers</span>
+        <span>📱 M-Pesa · Airtel · Cards</span>
+        <span>💡 KPLC Tokens &amp; Bills</span>
+        <span>🔗 Hosted Checkout Links</span>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <div class="segmented" role="tablist">
+        <button id="tab-login" class="seg-btn active" type="button" data-auth-tab="login">Sign In</button>
+        <button id="tab-register" class="seg-btn" type="button" data-auth-tab="register">Create Account</button>
+      </div>
+
+      <form id="login-form" class="stack-form">
+        <div class="field">
+          <label for="login-identifier">EMAIL, PHONE, OR @NEXERTAG</label>
+          <input id="login-identifier" required placeholder="you@example.com or 0712345678" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="login-password">PASSWORD</label>
+          <input id="login-password" type="password" required minlength="8" autocomplete="current-password">
+        </div>
+        <p id="login-error" class="notice error" aria-live="polite"></p>
+        <button class="btn btn-primary full" type="submit">Sign In to Nexer Pay</button>
+      </form>
+
+      <form id="register-form" class="stack-form hidden">
+        <div class="field">
+          <label for="reg-name">FULL NAME</label>
+          <input id="reg-name" required maxlength="60" placeholder="Amina Wanjiku" autocomplete="name">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="reg-phone">PHONE NUMBER</label>
+            <input id="reg-phone" type="tel" required placeholder="0712345678" autocomplete="tel">
+          </div>
+          <div class="field">
+            <label for="reg-tag">@NEXERTAG</label>
+            <input id="reg-tag" required placeholder="amina_pay" maxlength="24">
+          </div>
+        </div>
+        <div class="field">
+          <label for="reg-email">EMAIL ADDRESS</label>
+          <input id="reg-email" type="email" required placeholder="amina@example.com" autocomplete="email">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="reg-password">PASSWORD (8+ CHARS)</label>
+            <input id="reg-password" type="password" required minlength="8" autocomplete="new-password">
+          </div>
+          <div class="field">
+            <label for="reg-pin">4-DIGIT WALLET PIN</label>
+            <input id="reg-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="1234">
+          </div>
+        </div>
+        <p id="register-error" class="notice error" aria-live="polite"></p>
+        <button class="btn btn-primary full" type="submit">Create Nexer Wallet</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- AUTHENTICATED WALLET APP -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand-lockup compact">
+        <span class="brand-icon">NP</span>
+        <div>
+          <strong>NEXER PAY</strong>
+          <small id="env-badge">SANDBOX WALLET</small>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="Wallet sections">
+        <button class="side-link active" type="button" data-section="overview">Overview</button>
+        <button class="side-link" type="button" data-section="transfer">Send &amp; Request <span id="nav-req-badge" class="pill-count hidden">0</span></button>
+        <button class="side-link" type="button" data-section="funds">Top Up &amp; Withdraw</button>
+        <button class="side-link" type="button" data-section="services">Bills &amp; Airtime</button>
+        <button class="side-link" type="button" data-section="links">Payment Links</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <strong id="sidebar-name">User</strong>
+          <small id="sidebar-tag">@nexertag</small>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost full" type="button">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="mobile-header">
+        <div class="brand-lockup compact">
+          <span class="brand-icon">NP</span>
+          <strong>NEXER PAY</strong>
+        </div>
+        <button id="mobile-logout-btn" class="btn btn-ghost btn-sm" type="button">Sign Out</button>
+      </header>
+
+      <!-- OVERVIEW SECTION -->
+      <section id="sec-overview" class="app-section">
+        <div class="balance-card">
+          <div class="balance-top">
+            <div>
+              <span class="eyebrow">AVAILABLE BALANCE</span>
+              <div class="balance-line">
+                <strong id="balance-amount">KSh 0</strong>
+                <button id="toggle-balance" class="icon-btn" type="button" title="Show or hide balance">Hide</button>
+              </div>
+            </div>
+            <div class="wallet-meta">
+              <span class="tag-pill" id="wallet-tag-pill">@user</span>
+              <small id="wallet-acct-num">ACCT NX00000000</small>
+            </div>
+          </div>
+
+          <div class="quick-actions">
+            <button class="qa-btn" type="button" data-section="transfer"><span>↗</span>Send</button>
+            <button class="qa-btn" type="button" data-section="funds"><span>＋</span>Top Up</button>
+            <button class="qa-btn" type="button" data-section="funds"><span>↓</span>Withdraw</button>
+            <button class="qa-btn" type="button" data-section="services"><span>⚡</span>Pay Bills</button>
+            <button class="qa-btn" type="button" data-section="services"><span>📱</span>Airtime</button>
+            <button class="qa-btn" type="button" data-section="links"><span>🔗</span>Pay Link</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <small>MONEY IN (30 DAYS)</small>
+            <strong id="stat-in" class="text-mint">KSh 0</strong>
+          </div>
+          <div class="card kpi-card">
+            <small>MONEY OUT (30 DAYS)</small>
+            <strong id="stat-out">KSh 0</strong>
+          </div>
+          <div class="card kpi-card">
+            <small>PAYMENT LINKS COLLECTED</small>
+            <strong id="stat-links" class="text-cyan">KSh 0</strong>
+          </div>
+        </div>
+
+        <div id="pending-requests-banner" class="card hidden">
+          <div class="card-head">
+            <h3>Pending Money Requests</h3>
+            <span class="eyebrow">ACTION REQUIRED</span>
+          </div>
+          <div id="pending-requests-list" class="list-stack"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head wrap">
+            <h3>Recent Activity</h3>
+            <div class="filter-pills" role="tablist">
+              <button class="f-pill active" type="button" data-tx-filter="all">All</button>
+              <button class="f-pill" type="button" data-tx-filter="in">Money In</button>
+              <button class="f-pill" type="button" data-tx-filter="out">Money Out</button>
+              <button class="f-pill" type="button" data-tx-filter="bill">Bills</button>
+              <button class="f-pill" type="button" data-tx-filter="airtime">Airtime</button>
+              <button class="f-pill" type="button" data-tx-filter="checkout_in">Checkout</button>
+            </div>
+          </div>
+          <div id="tx-list" class="tx-list"></div>
+        </div>
+      </section>
+
+      <!-- SEND & REQUEST SECTION -->
+      <section id="sec-transfer" class="app-section hidden">
+        <div class="section-title">
+          <span class="eyebrow">INSTANT P2P · ZERO FEES</span>
+          <h2>Send &amp; Request Money</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Send Money</h3>
+            <form id="send-form" class="stack-form">
+              <div class="field">
+                <label for="send-recipient">RECIPIENT (@NEXERTAG, PHONE, OR EMAIL)</label>
+                <input id="send-recipient" required placeholder="@amina or 0712345678">
+                <small id="send-lookup-result" class="lookup-note"></small>
+              </div>
+              <div class="field">
+                <label for="send-amount">AMOUNT (KSh)</label>
+                <input id="send-amount" type="number" min="10" max="250000" step="1" value="250" required>
+              </div>
+              <div class="field">
+                <label for="send-note">NOTE (OPTIONAL)</label>
+                <input id="send-note" maxlength="120" placeholder="Lunch split, rent, etc.">
+              </div>
+              <div class="field">
+                <label for="send-pin">4-DIGIT WALLET PIN</label>
+                <input id="send-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••">
+              </div>
+              <p id="send-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-primary full" type="submit">Send Instantly (KSh 0 Fee)</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Request Money</h3>
+            <form id="request-form" class="stack-form">
+              <div class="field">
+                <label for="req-payer">FROM (@NEXERTAG, PHONE, OR EMAIL)</label>
+                <input id="req-payer" required placeholder="@john or 0722000111">
+              </div>
+              <div class="field">
+                <label for="req-amount">AMOUNT (KSh)</label>
+                <input id="req-amount" type="number" min="10" max="250000" step="1" value="500" required>
+              </div>
+              <div class="field">
+                <label for="req-note">REASON</label>
+                <input id="req-note" maxlength="120" placeholder="Invoice #14 or shared ride">
+              </div>
+              <p id="req-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-secondary full" type="submit">Send Money Request</button>
+            </form>
+
+            <hr class="divider">
+            <h4>Your Money Requests</h4>
+            <div id="requests-history" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TOP UP & WITHDRAW SECTION -->
+      <section id="sec-funds" class="app-section hidden">
+        <div class="section-title">
+          <span class="eyebrow">M-PESA · CARD · AIRTEL MONEY · BANK</span>
+          <h2>Top Up &amp; Withdraw</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Top Up Nexer Wallet</h3>
+            <p id="mpesa-mode-hint" class="lookup-note" style="margin:-8px 0 12px"></p>
+            <form id="topup-form" class="stack-form">
+              <div class="field">
+                <label for="topup-channel">PAYMENT METHOD</label>
+                <select id="topup-channel">
+                  <option value="mpesa">M-Pesa STK Push (Instant · Free)</option>
+                  <option value="card">Visa / Mastercard (Instant · Free)</option>
+                  <option value="airtel">Airtel Money (Instant · Free)</option>
+                </select>
+              </div>
+              <div id="topup-phone-field" class="field">
+                <label for="topup-phone">M-PESA PHONE NUMBER</label>
+                <input id="topup-phone" type="tel" placeholder="0712345678">
+              </div>
+              <div class="field">
+                <label for="topup-amount">AMOUNT (KSh)</label>
+                <input id="topup-amount" type="number" min="10" max="300000" step="1" value="1000" required>
+              </div>
+              <div class="quick-chips">
+                <button type="button" data-fill-input="topup-amount" data-val="500">500</button>
+                <button type="button" data-fill-input="topup-amount" data-val="1000">1,000</button>
+                <button type="button" data-fill-input="topup-amount" data-val="2500">2,500</button>
+                <button type="button" data-fill-input="topup-amount" data-val="5000">5,000</button>
+              </div>
+              <p id="topup-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-primary full" type="submit">Top Up Now</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Withdraw Funds</h3>
+            <form id="withdraw-form" class="stack-form">
+              <div class="field">
+                <label for="withdraw-channel">DESTINATION</label>
+                <select id="withdraw-channel">
+                  <option value="mpesa">M-Pesa Mobile Money</option>
+                  <option value="airtel">Airtel Money</option>
+                  <option value="bank">Kenyan Bank Account</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="withdraw-dest">PHONE NUMBER OR BANK ACCOUNT</label>
+                <input id="withdraw-dest" required placeholder="0712345678">
+              </div>
+              <div class="field">
+                <label for="withdraw-amount">AMOUNT (KSh)</label>
+                <input id="withdraw-amount" type="number" min="50" max="150000" step="1" value="500" required>
+                <small id="withdraw-fee-hint" class="lookup-note">Estimated fee: KSh 15</small>
+              </div>
+              <div class="field">
+                <label for="withdraw-pin">4-DIGIT WALLET PIN</label>
+                <input id="withdraw-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••">
+              </div>
+              <p id="withdraw-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-secondary full" type="submit">Withdraw to Destination</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- BILLS & AIRTIME SECTION -->
+      <section id="sec-services" class="app-section hidden">
+        <div class="section-title">
+          <span class="eyebrow">KENYA UTILITIES · INSTANT TOKENS &amp; AIRTIME</span>
+          <h2>Pay Bills &amp; Buy Airtime</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Pay Bills</h3>
+            <form id="bill-form" class="stack-form">
+              <div class="field">
+                <label for="bill-biller">SELECT BILLER</label>
+                <select id="bill-biller"></select>
+              </div>
+              <div id="custom-paybill-field" class="field hidden">
+                <label for="bill-custom-paybill">PAYBILL / TILL NUMBER</label>
+                <input id="bill-custom-paybill" placeholder="e.g. 247247" maxlength="8">
+              </div>
+              <div class="field">
+                <label for="bill-account" id="bill-account-label">METER / ACCOUNT NUMBER</label>
+                <input id="bill-account" required placeholder="14203948512">
+              </div>
+              <div class="field">
+                <label for="bill-amount">AMOUNT (KSh)</label>
+                <input id="bill-amount" type="number" min="10" max="150000" step="1" value="500" required>
+              </div>
+              <div class="field">
+                <label for="bill-pin">4-DIGIT WALLET PIN</label>
+                <input id="bill-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••">
+              </div>
+              <div id="kplc-token-box" class="token-box hidden"></div>
+              <p id="bill-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-primary full" type="submit">Pay Bill Now</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Buy Airtime</h3>
+            <form id="airtime-form" class="stack-form">
+              <div class="field">
+                <label for="airtime-telco">NETWORK</label>
+                <select id="airtime-telco"></select>
+              </div>
+              <div class="field">
+                <label for="airtime-phone">PHONE NUMBER</label>
+                <input id="airtime-phone" type="tel" required placeholder="0712345678">
+              </div>
+              <div class="field">
+                <label for="airtime-amount">AMOUNT (KSh)</label>
+                <input id="airtime-amount" type="number" min="10" max="10000" step="1" value="100" required>
+              </div>
+              <div class="quick-chips">
+                <button type="button" data-fill-input="airtime-amount" data-val="20">20</button>
+                <button type="button" data-fill-input="airtime-amount" data-val="50">50</button>
+                <button type="button" data-fill-input="airtime-amount" data-val="100">100</button>
+                <button type="button" data-fill-input="airtime-amount" data-val="250">250</button>
+                <button type="button" data-fill-input="airtime-amount" data-val="500">500</button>
+              </div>
+              <div class="field">
+                <label for="airtime-pin">4-DIGIT WALLET PIN</label>
+                <input id="airtime-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••">
+              </div>
+              <p id="airtime-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-primary full" type="submit">Buy Airtime Instantly</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAYMENT LINKS & HOSTED CHECKOUT SECTION -->
+      <section id="sec-links" class="app-section hidden">
+        <div class="section-title">
+          <span class="eyebrow">HOSTED CHECKOUT · M-PESA · CARD · AIRTEL · WALLET</span>
+          <h2>Payment Links</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Create Payment Link</h3>
+            <form id="link-form" class="stack-form">
+              <div class="field">
+                <label for="link-title">CHECKOUT TITLE</label>
+                <input id="link-title" required maxlength="80" placeholder="Graphic Design Deposit / Sneaker Order">
+              </div>
+              <div class="field">
+                <label for="link-desc">DESCRIPTION (OPTIONAL)</label>
+                <input id="link-desc" maxlength="240" placeholder="Instant payment via M-Pesa, Card, or Airtel Money">
+              </div>
+              <label class="checkbox-row">
+                <input id="link-custom-amount" type="checkbox">
+                <span>Let the customer enter any amount</span>
+              </label>
+              <div id="link-amount-field" class="field">
+                <label for="link-amount">FIXED AMOUNT (KSh)</label>
+                <input id="link-amount" type="number" min="10" max="500000" step="1" value="1500">
+              </div>
+              <div class="field">
+                <label>ACCEPTED CHECKOUT METHODS</label>
+                <div class="method-checks">
+                  <label class="checkbox-row"><input type="checkbox" name="link-method" value="mpesa" checked><span>M-Pesa STK Push</span></label>
+                  <label class="checkbox-row"><input type="checkbox" name="link-method" value="card" checked><span>Visa / Mastercard</span></label>
+                  <label class="checkbox-row"><input type="checkbox" name="link-method" value="airtel" checked><span>Airtel Money</span></label>
+                  <label class="checkbox-row"><input type="checkbox" name="link-method" value="nexer_wallet" checked><span>Nexer Wallet</span></label>
+                </div>
+              </div>
+              <p id="link-notice" class="notice" aria-live="polite"></p>
+              <button class="btn btn-primary full" type="submit">Generate Hosted Checkout Link</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Your Active Payment Links</h3>
+            <div id="links-list" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile wallet navigation">
+      <button class="mob-tab active" type="button" data-section="overview">Home</button>
+      <button class="mob-tab" type="button" data-section="transfer">Send</button>
+      <button class="mob-tab" type="button" data-section="funds">Funds</button>
+      <button class="mob-tab" type="button" data-section="services">Bills</button>
+      <button class="mob-tab" type="button" data-section="links">Links</button>
+    </nav>
+  </div>
+
+  <!-- RECEIPT MODAL -->
+  <div id="receipt-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+    <div class="modal-card printable-receipt">
+      <button id="close-receipt" class="modal-close no-print" type="button" aria-label="Close">×</button>
+      <span class="eyebrow">NEXER PAY RECEIPT</span>
+      <h3 id="receipt-title">Transaction Details</h3>
+      <div id="receipt-body" class="receipt-grid"></div>
+      <div class="item-actions no-print" style="margin-top:16px">
+        <button id="print-receipt-btn" class="btn btn-primary btn-sm" type="button">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
