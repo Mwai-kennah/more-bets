@@ -58,15 +58,25 @@ const autoHostOrigin = process.env.RENDER_EXTERNAL_URL
   || "";
 const configuredOrigin = process.env.APP_ORIGIN || autoHostOrigin || (NODE_ENV === "production" ? "" : `http://localhost:${PORT}`);
 let APP_ORIGIN;
-try {
-  const parsedOrigin = new URL(configuredOrigin);
+const ALLOWED_ORIGINS = new Set();
+function registerOrigin(raw, label) {
+  const parsedOrigin = new URL(raw);
   if (parsedOrigin.pathname !== "/" || parsedOrigin.search || parsedOrigin.hash || parsedOrigin.username || parsedOrigin.password) {
-    throw new Error("APP_ORIGIN must contain only an origin, without a path or credentials.");
+    throw new Error(`${label} must contain only an origin, without a path or credentials.`);
   }
   if (NODE_ENV === "production" && parsedOrigin.protocol !== "https:") {
-    throw new Error("APP_ORIGIN must use HTTPS in production.");
+    throw new Error(`${label} must use HTTPS in production.`);
   }
-  APP_ORIGIN = parsedOrigin.origin;
+  ALLOWED_ORIGINS.add(parsedOrigin.origin);
+  return parsedOrigin.origin;
+}
+try {
+  APP_ORIGIN = registerOrigin(configuredOrigin, "APP_ORIGIN");
+  if (autoHostOrigin) {
+    try { registerOrigin(autoHostOrigin, "RENDER_EXTERNAL_URL"); } catch {}
+  }
+  const extraOrigins = String(process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+  for (const o of extraOrigins) registerOrigin(o, "ALLOWED_ORIGINS");
 } catch (error) {
   console.error(error.message || "Set APP_ORIGIN to the site's origin.");
   process.exit(1);
@@ -472,7 +482,7 @@ app.use((req,res,next)=>{
     "/api/payments/nexuspay/b2c-webhook",
     "/api/payments/nexerpay/webhook"
   ].includes(req.path))return next();
-  if (req.get("Origin") !== APP_ORIGIN) return res.status(403).json({error:"Request origin is not allowed."});
+  if (!ALLOWED_ORIGINS.has(req.get("Origin"))) return res.status(403).json({error:"Request origin is not allowed."});
   next();
 });
 app.use(express.static(path.join(__dirname,"public")));

@@ -15,6 +15,12 @@ services:
         value: production
       - key: TRUST_PROXY_HOPS
         value: 1
+      # Set APP_ORIGIN to your Cloudflare Pages URL (e.g. https://more-bets.pages.dev)
+      - key: APP_ORIGIN
+        sync: false
+      # Optional comma-separated extra origins (e.g. https://morebets.co.ke,https://www.morebets.co.ke)
+      - key: ALLOWED_ORIGINS
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: ADMIN_EMAIL
