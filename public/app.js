@@ -801,11 +801,28 @@ async function loadAdmin(){
     const d=await api("/api/admin/summary");
     $("admin-users").textContent=fmt(d.users);$("admin-rounds").textContent=fmt(d.rounds);$("admin-credits").textContent=fmt(d.credits);
     const sbEl=$("admin-sports-bets");if(sbEl)sbEl.textContent=Number(d.sportsBets||0).toLocaleString("en-KE");
-    $("admin-list").innerHTML=d.latest.map(u=>`<div class="admin-row"><span>${escapeHtml(u.name)} · ${escapeHtml(u.email)}</span><span>${u.role.toUpperCase()} / KSh ${fmt(u.credits)}</span></div>`).join("");
+    $("admin-list").innerHTML=d.latest.map(u=>`<div class="admin-row"><span>${escapeHtml(u.name)} · ${escapeHtml(u.email)}</span><span>${u.role.toUpperCase()} / KSh ${fmt(u.credits)}${u.role!=="admin"?` <button type="button" class="text-button" data-admin-reset-user="${u.id}" data-admin-reset-email="${escapeHtml(u.email)}">Reset Password</button>`:""}</span></div>`).join("");
     await loadFinanceOps();
     if(window.MoreBets?.loadAdminSports)await window.MoreBets.loadAdminSports();
   }catch{$("admin-list").textContent="Administrator access is required.";}
 }
+$("admin-list")?.addEventListener("click",async e=>{
+  const btn=e.target.closest("[data-admin-reset-user]");
+  if(!btn)return;
+  const userId=btn.dataset.adminResetUser;
+  const email=btn.dataset.adminResetEmail||"this user";
+  const newPassword=window.prompt(`Enter a new temporary password (10+ characters) for ${email}:`);
+  if(!newPassword)return;
+  const currentPassword=window.prompt("Enter your current Administrator password to confirm:");
+  if(!currentPassword)return;
+  try{
+    const res=await api(`/api/admin/users/${encodeURIComponent(userId)}/reset-password`,{
+      method:"POST",
+      body:JSON.stringify({newPassword,currentPassword})
+    });
+    window.alert(res.message||"Password reset complete.");
+  }catch(err){window.alert(err.message);}
+});
 async function loadFinanceOps(){
   const [withdrawals,refundable,refunds,config]=await Promise.all([
     api("/api/admin/withdrawals"),api("/api/admin/refundable-deposits"),

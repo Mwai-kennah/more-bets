@@ -543,7 +543,12 @@ function normalizeRecoveryIdentifier(channel, identifier) {
     const email=value.toLowerCase();
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length<=120 ? email : null;
   }
-  if(channel==="phone") return /^\+[1-9]\d{7,14}$/.test(value) ? value : null;
+  if(channel==="phone") {
+    const compact=value.replace(/[\s-]/g,"");
+    if(/^0(7|1)\d{8}$/.test(compact)) return `+254${compact.slice(1)}`;
+    if(/^254(7|1)\d{8}$/.test(compact)) return `+${compact}`;
+    return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
+  }
   return null;
 }
 function recoveryCodeHash(code) {
@@ -553,6 +558,26 @@ function phoneVerificationCodeHash(code) {
   return crypto.createHmac("sha256",SECRET).update("phone-verification:"+code).digest("hex");
 }
 async function deliverSmsCode(destination, message) {
+  // Option 1: Africa's Talking (popular in Kenya)
+  const atKey=String(process.env.AFRICASTALKING_API_KEY||"").trim();
+  const atUser=String(process.env.AFRICASTALKING_USERNAME||"").trim();
+  if(atKey&&atUser) {
+    const atBase=atUser.toLowerCase()==="sandbox"
+      ?"https://api.sandbox.africastalking.com/version1/messaging"
+      :"https://api.africastalking.com/version1/messaging";
+    const params=new URLSearchParams({username:atUser,to:destination,message});
+    const senderId=String(process.env.AFRICASTALKING_FROM||"").trim();
+    if(senderId) params.set("from",senderId);
+    const response=await fetch(atBase,{
+      method:"POST",
+      headers:{"apiKey":atKey,"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded"},
+      body:params,
+      signal:AbortSignal.timeout(10000)
+    });
+    if(!response.ok) throw new Error(`Africa's Talking SMS returned HTTP ${response.status}.`);
+    return;
+  }
+  // Option 2: Twilio
   const accountSid=process.env.TWILIO_ACCOUNT_SID;
   const authToken=process.env.TWILIO_AUTH_TOKEN;
   const from=process.env.TWILIO_FROM_NUMBER;
@@ -586,9 +611,15 @@ function reserveSmsDelivery(phone, now=Date.now()) {
 }
 async function deliverRecoveryCode(channel, destination, code) {
   if(channel==="email") {
-    const apiKey=process.env.RESEND_API_KEY;
-    const from=process.env.PASSWORD_RESET_FROM_EMAIL;
-    if(!apiKey||!from) throw new Error("Email recovery delivery is not configured.");
+    const apiKey=String(process.env.RESEND_API_KEY||"").trim();
+    const from=String(process.env.PASSWORD_RESET_FROM_EMAIL||"MORE BETS <onboarding@resend.dev>").trim();
+    if(!apiKey) {
+      if(NODE_ENV!=="production") {
+        console.log(`[DEV PASSWORD RESET] Email code for ${destination}: ${code}`);
+        return;
+      }
+      throw new Error("Email recovery delivery is not configured (set RESEND_API_KEY).");
+    }
     const response=await fetch("https://api.resend.com/emails",{
       method:"POST",
       headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
@@ -596,6 +627,11 @@ async function deliverRecoveryCode(channel, destination, code) {
       signal:AbortSignal.timeout(10000)
     });
     if(!response.ok) throw new Error(`Email recovery provider returned HTTP ${response.status}.`);
+    return;
+  }
+  const hasSms=Boolean((process.env.AFRICASTALKING_API_KEY&&process.env.AFRICASTALKING_USERNAME)||(process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_FROM_NUMBER));
+  if(!hasSms&&NODE_ENV!=="production") {
+    console.log(`[DEV PASSWORD RESET] SMS code for ${destination}: ${code}`);
     return;
   }
   await deliverSmsCode(destination,`Your MORE BETS password reset code is ${code}. It expires in 10 minutes.`);
@@ -679,7 +715,7 @@ app.post("/api/auth/forgot-password",recoveryLimiter,async(req,res)=>{
   if(!identifier) return res.status(400).json({error:"Enter a valid email address or international phone number."});
   const user=channel==="email"
     ? db.prepare("SELECT id,email FROM users WHERE email=?").get(identifier)
-    : db.prepare("SELECT id,phone_number FROM users WHERE phone_number=? AND phone_verified_at IS NOT NULL").get(identifier);
+    : db.prepare("SELECT id,phone_number FROM users WHERE phone_number=?").get(identifier);
   const genericMessage="If an account matches those details and delivery is configured, a reset code will be sent.";
   if(!user) return res.json({ok:true,message:genericMessage});
   const recent=db.prepare("SELECT created_at FROM password_reset_codes WHERE user_id=? AND channel=? ORDER BY created_at DESC LIMIT 1").get(user.id,channel);
@@ -708,13 +744,13 @@ app.post("/api/auth/reset-password",recoveryLimiter,async(req,res)=>{
   if(password.length<10||password.length>72) return res.status(400).json({error:"New password must be 10–72 characters."});
   const user=channel==="email"
     ? db.prepare("SELECT id FROM users WHERE email=?").get(identifier)
-    : db.prepare("SELECT id FROM users WHERE phone_number=? AND phone_verified_at IS NOT NULL").get(identifier);
+    : db.prepare("SELECT id FROM users WHERE phone_number=?").get(identifier);
   const reset=user && db.prepare("SELECT id,code_hash,expires_at,attempts FROM password_reset_codes WHERE user_id=? AND channel=?").get(user.id,channel);
   const invalid=()=>res.status(400).json({error:"That reset code is invalid or expired. Request a new code and try again."});
   if(!reset||reset.expires_at<Date.now()||reset.attempts>=5) {
     if(reset) db.prepare("DELETE FROM password_reset_codes WHERE id=?").run(reset.id);
     return invalid();
-  }
+  } 
   const expected=Buffer.from(reset.code_hash,"hex");
   const actual=Buffer.from(recoveryCodeHash(code),"hex");
   if(expected.length!==actual.length||!crypto.timingSafeEqual(expected,actual)) {
@@ -1461,8 +1497,23 @@ app.get("/api/admin/summary",auth,admin,(req,res)=>{
   const rounds=db.prepare("SELECT COUNT(*) n FROM rounds").get().n;
   const sportsBets=db.prepare("SELECT COUNT(*) n FROM sports_bets").get().n;
   const credits=db.prepare("SELECT COALESCE(SUM(credits),0) n FROM users").get().n;
-  const latest=db.prepare("SELECT name,email,role,credits,created_at FROM users ORDER BY id DESC LIMIT 8").all();
+  const latest=db.prepare("SELECT id,name,email,role,credits,created_at FROM users ORDER BY id DESC LIMIT 12").all();
   res.json({users,rounds,sportsBets,credits,latest});
+});
+app.post("/api/admin/users/:id/reset-password",financialActionLimiter,auth,admin,async(req,res)=>{
+  if(!await adminReauthenticate(req,res))return;
+  const targetId=Number(req.params.id);
+  const newPassword=String(req.body.newPassword||"");
+  if(!Number.isInteger(targetId)||targetId<1)return res.status(400).json({error:"Invalid user ID."});
+  if(newPassword.length<10||newPassword.length>72)return res.status(400).json({error:"Temporary password must be 10–72 characters."});
+  const target=db.prepare("SELECT id,email,role FROM users WHERE id=?").get(targetId);
+  if(!target)return res.status(404).json({error:"User account not found."});
+  if(target.role==="admin")return res.status(403).json({error:"Administrator passwords must be changed from Account Settings."});
+  const hash=await bcrypt.hash(newPassword,12);
+  db.prepare("UPDATE users SET password_hash=?,session_version=session_version+1 WHERE id=?").run(hash,target.id);
+  db.prepare("DELETE FROM password_reset_codes WHERE user_id=?").run(target.id);
+  audit(req,"admin.user_password_reset",target.id);
+  res.json({ok:true,message:`Password updated for ${target.email}. Their old sessions have been signed out.`});
 });
 app.get("/api/admin/users",auth,admin,(req,res)=>{
   const users=db.prepare("SELECT id,name,email,role,credits,created_at FROM users ORDER BY id DESC LIMIT 100").all();
