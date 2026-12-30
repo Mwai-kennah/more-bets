@@ -63,6 +63,10 @@
     const badge = document.querySelector(".gm-demo-badge");
     if (badge) badge.textContent = cfg.realWageringEnabled ? "REAL KSh" : "DEMO PTS";
     updateLimboPreview();
+    renderMines();
+    renderPenalty();
+    renderHiLo();
+    loadGamesHistory();
   });
   $("gm-sfx-toggle")?.addEventListener("click", () => {
     state.sfxEnabled = !state.sfxEnabled;
@@ -169,14 +173,14 @@
 
     $("mines-curr-mult").textContent = `${Number(s?.multiplier || 1).toFixed(2)}×`;
     $("mines-next-mult").textContent = `${Number(s?.nextMultiplier || 1.1).toFixed(2)}×`;
-    $("mines-curr-payout").textContent = `${Number(s?.currentPayout || 0).toLocaleString("en-KE")} PTS`;
+    $("mines-curr-payout").textContent = `${Number(s?.currentPayout || 0).toLocaleString("en-KE")} ${unitLabel()}`;
 
     $("mines-start-btn").classList.toggle("hidden", active);
     const coBtn = $("mines-cashout-btn");
     coBtn.classList.toggle("hidden", !active);
     coBtn.disabled = !active || revealed.size < 1;
     coBtn.textContent = revealed.size > 0
-      ? `Cash Out · ${Number(s.currentPayout).toLocaleString("en-KE")} PTS (${s.multiplier.toFixed(2)}×)`
+      ? `Cash Out · ${Number(s.currentPayout).toLocaleString("en-KE")} ${unitLabel()} (${s.multiplier.toFixed(2)}×)`
       : "Pick at least 1 tile to Cash Out";
 
     for (let i = 0; i < 25; i += 1) {
@@ -406,7 +410,7 @@
     coBtn.classList.toggle("hidden", !active);
     coBtn.disabled = !active || (s?.goals || 0) < 1;
     coBtn.textContent = (s?.goals || 0) > 0
-      ? `Cash Out · ${Number(s.currentPayout).toLocaleString("en-KE")} PTS (${s.multiplier.toFixed(2)}×)`
+      ? `Cash Out · ${Number(s.currentPayout).toLocaleString("en-KE")} ${unitLabel()} (${s.multiplier.toFixed(2)}×)`
       : "Score at least 1 goal to Cash Out";
 
     document.querySelectorAll("[data-penalty-zone]").forEach(btn => {
@@ -431,7 +435,7 @@
     const target = Math.max(1.05, Math.min(1000, Number($("limbo-target").value) || 2));
     const chance = Math.min(96, (98 / target));
     $("limbo-chance").textContent = `${chance.toFixed(2)}%`;
-    $("limbo-payout").textContent = `${Math.round(getStake() * target).toLocaleString("en-KE")} PTS`;
+    $("limbo-payout").textContent = `${Math.round(getStake() * target).toLocaleString("en-KE")} ${unitLabel()}`;
   }
 
   // ===== 7. HI-LO CARDS =====
@@ -440,14 +444,14 @@
     const active = s && s.status === "active";
     $("hilo-streak").textContent = String(s?.streak || 0);
     $("hilo-mult").textContent = `${Number(s?.multiplier || 1).toFixed(2)}×`;
-    $("hilo-payout").textContent = `${Number(s?.currentPayout || 0).toLocaleString("en-KE")} PTS`;
+    $("hilo-payout").textContent = `${Number(s?.currentPayout || 0).toLocaleString("en-KE")} ${unitLabel()}`;
 
     $("hilo-start-btn").classList.toggle("hidden", active);
     const coBtn = $("hilo-cashout-btn");
     coBtn.classList.toggle("hidden", !active);
     coBtn.disabled = !active || (s?.streak || 0) < 1;
     coBtn.textContent = (s?.streak || 0) > 0
-      ? `Cash Out · ${Number(s.currentPayout).toLocaleString("en-KE")} PTS (${s.multiplier.toFixed(2)}×)`
+      ? `Cash Out · ${Number(s.currentPayout).toLocaleString("en-KE")} ${unitLabel()} (${s.multiplier.toFixed(2)}×)`
       : "Guess 1 card to Cash Out";
 
     const cardEl = $("hilo-card");
@@ -497,10 +501,11 @@
       renderHiLo();
 
       const sm = data.summary;
+      const u = unitLabel();
       pills.innerHTML = `
         <span>PLAYS: ${sm.total}</span>
         <span>WINS: ${sm.wins}</span>
-        <span>DEMO NET: ${sm.netDemo >= 0 ? "+" : ""}${sm.netDemo.toLocaleString("en-KE")} PTS</span>
+        <span>NET (${u}): ${sm.netDemo >= 0 ? "+" : ""}${sm.netDemo.toLocaleString("en-KE")} ${u}</span>
       `;
       if (!data.history.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="empty">No instant game rounds played yet. Pick any game above!</td></tr>';
@@ -512,9 +517,9 @@
           <tr>
             <td>${MB.escapeHtml(h.id)}</td>
             <td>${MB.escapeHtml(h.game.toUpperCase())}</td>
-            <td>${h.stake.toLocaleString("en-KE")} PTS</td>
+            <td>${h.stake.toLocaleString("en-KE")} ${u}</td>
             <td class="${won ? "result-good" : "result-low"}">${h.multiplier.toFixed(2)}×</td>
-            <td class="${won ? "result-good" : "result-low"}">${h.payout.toLocaleString("en-KE")} PTS</td>
+            <td class="${won ? "result-good" : "result-low"}">${h.payout.toLocaleString("en-KE")} ${u}</td>
             <td>${MB.escapeHtml(h.serverSeedHash.slice(0, 12))}…</td>
           </tr>
         `;
@@ -553,7 +558,7 @@
           await loadGamesHistory();
         } else if (res.cleared) {
           sfx.win();
-          setNotice(`BOARD CLEARED! Won ${res.bet.payout.toLocaleString("en-KE")} PTS!`);
+          setNotice(`BOARD CLEARED! Won ${res.bet.payout.toLocaleString("en-KE")} ${unitLabel()}!`);
           await loadGamesHistory();
         } else {
           sfx.gem();
@@ -610,7 +615,7 @@
           sfx.win();
           tag.className = "gm-result-tag win";
           tag.textContent = res.completed
-            ? `PERFECT 5/5! Won ${res.bet.payout.toLocaleString("en-KE")} PTS!`
+            ? `PERFECT 5/5! Won ${res.bet.payout.toLocaleString("en-KE")} ${unitLabel()}!`
             : `GOAL! ${res.session.goals}/5 · Current ${res.session.multiplier.toFixed(2)}× — Shoot again or Cash Out!`;
           setNotice(tag.textContent);
           if (res.completed) await loadGamesHistory();
@@ -666,7 +671,7 @@
       syncPts(res);
       sfx.win();
       renderMines();
-      setNotice(`Cashed out ${res.bet.payout.toLocaleString("en-KE")} PTS (${res.bet.multiplier.toFixed(2)}×)!`);
+      setNotice(`Cashed out ${res.bet.payout.toLocaleString("en-KE")} ${unitLabel()} (${res.bet.multiplier.toFixed(2)}×)!`);
       await loadGamesHistory();
     } catch (err) { setNotice(err.message, true); }
   });
@@ -691,7 +696,7 @@
       const tag = $("dice-result-tag");
       tag.className = `gm-result-tag ${res.won ? "win" : "loss"}`;
       tag.textContent = res.won
-        ? `WIN! Rolled ${res.roll.toFixed(2)} · Won ${res.payout.toLocaleString("en-KE")} PTS (${res.multiplier.toFixed(2)}×)`
+        ? `WIN! Rolled ${res.roll.toFixed(2)} · Won ${res.payout.toLocaleString("en-KE")} ${unitLabel()} (${res.multiplier.toFixed(2)}×)`
         : `MISSED! Rolled ${res.roll.toFixed(2)} (Needed ${res.direction} ${res.target})`;
       $("gm-seed-preview").textContent = `HASH ${res.bet.serverSeedHash.slice(0, 10)}`;
       await loadGamesHistory();
@@ -715,7 +720,7 @@
         $("plinko-drop-btn").disabled = false;
         syncPts(res);
         if (res.multiplier >= 1) sfx.win(); else sfx.loss();
-        setNotice(`Landed in ${res.multiplier}× bucket · Return ${res.payout.toLocaleString("en-KE")} PTS`, res.multiplier < 1);
+        setNotice(`Landed in ${res.multiplier}× bucket · Return ${res.payout.toLocaleString("en-KE")} ${unitLabel()}`, res.multiplier < 1);
         await loadGamesHistory();
       });
     } catch (err) {
@@ -747,7 +752,7 @@
         if (res.won) sfx.win(); else sfx.loss();
         banner.className = `gm-result-tag ${res.won ? "win" : "loss"}`;
         banner.textContent = res.won
-          ? `LANDED ${res.segment.color.toUpperCase()} ${res.segment.label} · WON ${res.payout.toLocaleString("en-KE")} PTS (${res.multiplier}×)!`
+          ? `LANDED ${res.segment.color.toUpperCase()} ${res.segment.label} · WON ${res.payout.toLocaleString("en-KE")} ${unitLabel()} (${res.multiplier}×)!`
           : `Landed ${res.segment.color.toUpperCase()} ${res.segment.label} — Try again!`;
         await loadGamesHistory();
       });
@@ -783,7 +788,7 @@
       sfx.win();
       renderPenalty();
       $("penalty-status").className = "gm-result-tag win";
-      $("penalty-status").textContent = `Cashed out ${res.bet.payout.toLocaleString("en-KE")} PTS (${res.bet.multiplier.toFixed(2)}×)!`;
+      $("penalty-status").textContent = `Cashed out ${res.bet.payout.toLocaleString("en-KE")} ${unitLabel()} (${res.bet.multiplier.toFixed(2)}×)!`;
       await loadGamesHistory();
     } catch (err) { setNotice(err.message, true); }
   });
@@ -806,7 +811,7 @@
       const tag = $("limbo-result-tag");
       tag.className = `gm-result-tag ${res.won ? "win" : "loss"}`;
       tag.textContent = res.won
-        ? `HIT ${res.targetMultiplier.toFixed(2)}×! Won ${res.payout.toLocaleString("en-KE")} PTS`
+        ? `HIT ${res.targetMultiplier.toFixed(2)}×! Won ${res.payout.toLocaleString("en-KE")} ${unitLabel()}`
         : `Rolled ${res.outcome.toFixed(2)}× (Target was ${res.targetMultiplier.toFixed(2)}×)`;
       $("gm-seed-preview").textContent = `HASH ${res.bet.serverSeedHash.slice(0, 10)}`;
       await loadGamesHistory();
@@ -854,7 +859,7 @@
       syncPts(res);
       sfx.win();
       renderHiLo();
-      setNotice(`Cashed out ${res.bet.payout.toLocaleString("en-KE")} PTS (${res.bet.multiplier.toFixed(2)}×)!`);
+      setNotice(`Cashed out ${res.bet.payout.toLocaleString("en-KE")} ${unitLabel()} (${res.bet.multiplier.toFixed(2)}×)!`);
       await loadGamesHistory();
     } catch (err) { setNotice(err.message, true); }
   });

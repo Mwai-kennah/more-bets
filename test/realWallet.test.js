@@ -80,7 +80,7 @@ test("getPlatformConfig defaults to demo mode and requires BCLB license when rea
     REAL_WAGERING_ENABLED: "true",
     BCLB_LICENSE_NUMBER: "BCLB-0009999",
     OPERATOR_LEGAL_NAME: "MORE BETS KENYA LTD",
-    MIN_STAKE_KES: "20",
+    MIN_STAKE_KES: "10",
     MAX_STAKE_KES: "50000",
     MAX_PAYOUT_KES: "250000",
     EXCISE_DUTY_PERCENT: "12.5",
@@ -260,10 +260,58 @@ test("Instant Casino Games debit and credit real KSh wallet via real_wallet_ledg
   const cashout = games.cashoutMines(1);
   assert.ok(!cashout.error, cashout.error);
   assert.ok(cashout.bet.payout > 0);
-  assert.equal(wallet.getCredits(1), expectedCreditsAfterDice - 200 + cashout.bet.payout);
+  let bal = expectedCreditsAfterDice - 200 + cashout.bet.payout;
+  assert.equal(wallet.getCredits(1), bal);
 
-  // Verify ledger captured both dice and mines entries
-  const ledger = wallet.getRecentLedger(20);
+  // Plinko real mode
+  const plinko = games.playPlinko(1, { stake: 50, rows: 12, risk: "medium", mode: "real" });
+  assert.ok(!plinko.error, plinko.error);
+  bal = bal - 50 + plinko.payout;
+  assert.equal(plinko.credits, bal);
+
+  // Spin & Win Wheel real mode
+  const wheel = games.playWheel(1, { stake: 50, pick: "red", mode: "real" });
+  assert.ok(!wheel.error, wheel.error);
+  bal = bal - 50 + wheel.payout;
+  assert.equal(wheel.credits, bal);
+
+  // Limbo real mode
+  const limbo = games.playLimbo(1, { stake: 50, targetMultiplier: 2.0, mode: "real" });
+  assert.ok(!limbo.error, limbo.error);
+  bal = bal - 50 + limbo.payout;
+  assert.equal(limbo.credits, bal);
+
+  // Penalty Shootout real mode (start + shoot)
+  const penStart = games.startPenalty(1, { stake: 50, mode: "real" });
+  assert.ok(!penStart.error, penStart.error);
+  bal -= 50;
+  assert.equal(wallet.getCredits(1), bal);
+  const penKick = games.shootPenalty(1, { zone: "top-left" });
+  assert.ok(!penKick.error, penKick.error);
+  if (penKick.scored && !penKick.completed) {
+    const penCo = games.cashoutPenalty(1);
+    assert.ok(!penCo.error, penCo.error);
+    bal += penCo.bet.payout;
+  }
+  assert.equal(wallet.getCredits(1), bal);
+
+  // Hi-Lo Cards real mode (start + guess)
+  const hlStart = games.startHiLo(1, { stake: 50, mode: "real" });
+  assert.ok(!hlStart.error, hlStart.error);
+  bal -= 50;
+  assert.equal(wallet.getCredits(1), bal);
+  const hlGuess = games.guessHiLo(1, { choice: hlStart.session.currentCard.rank <= 7 ? "higher" : "lower" });
+  assert.ok(!hlGuess.error, hlGuess.error);
+  if (hlGuess.won) {
+    const hlCo = games.cashoutHiLo(1);
+    assert.ok(!hlCo.error, hlCo.error);
+    bal += hlCo.bet.payout;
+  }
+  assert.equal(wallet.getCredits(1), bal);
+
+  // Verify ledger captured real casino entries and demoPts stayed untouched
+  assert.equal(db.prepare("SELECT demo_pts FROM users WHERE id=1").get().demo_pts, 10000);
+  const ledger = wallet.getRecentLedger(30);
   assert.ok(ledger.some(e => e.category === "casino_game" && e.entry_type === "stake_debit"));
   assert.ok(ledger.some(e => e.category === "casino_game" && e.entry_type === "payout_credit"));
 });

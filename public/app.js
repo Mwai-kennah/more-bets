@@ -704,34 +704,42 @@ function animateFlight(){
   scheduleRoundCheck();
 }
 let roundCheckTimer=null;
+function stopRoundCheck(){
+  if(roundCheckTimer){clearTimeout(roundCheckTimer);roundCheckTimer=null;}
+}
 function scheduleRoundCheck(){
-  if(roundCheckTimer)clearTimeout(roundCheckTimer);
+  if(roundCheckTimer||!activeRound)return;
   roundCheckTimer=setTimeout(async()=>{
+    roundCheckTimer=null;
     if(!activeRound)return;
     try{
       const state=await api("/api/rounds/resolve",{method:"POST",body:JSON.stringify({})});
       if(state.ended){
-        activeRound=null;cancelAnimationFrame(animationFrame);stopEngine();showFlyAway();
+        activeRound=null;cancelAnimationFrame(animationFrame);stopRoundCheck();stopEngine();showFlyAway();
         if(state.user)setUser(state.user);
-        $("multiplier").innerHTML=`${lastMultiplier.toFixed(2)}<span>×</span>`;
-        $("flight-status").textContent="FLEW AWAY";
-        $("notice").textContent="Plane flew away! Place your next bet to fly again.";
+        const cp=Number(state.crashPoint||lastMultiplier);
+        $("multiplier").innerHTML=`${cp.toFixed(2)}<span>×</span>`;
+        $("flight-status").textContent=`FLEW AWAY AT ${cp.toFixed(2)}×`;
+        $("notice").textContent=`Plane flew away at ${cp.toFixed(2)}×! Place your next bet to fly again.`;
         syncAviatorLaunchButton();
         await loadHistory();
       } else if(activeRound){scheduleRoundCheck();}
-    }catch{}
-  },300);
+    }catch{
+      if(activeRound)scheduleRoundCheck();
+    }
+  },250);
 }
 async function finishAsCrash(){
   if(!activeRound)return;
-  const ended=activeRound;activeRound=null;
-  cancelAnimationFrame(animationFrame);stopEngine();showFlyAway();
+  activeRound=null;
+  cancelAnimationFrame(animationFrame);stopRoundCheck();stopEngine();showFlyAway();
   try{
     const data=await api("/api/rounds/resolve",{method:"POST",body:JSON.stringify({})});
     if(data.user)setUser(data.user);
-    $("multiplier").innerHTML=`${lastMultiplier.toFixed(2)}<span>×</span>`;
-    $("flight-status").textContent="FLEW AWAY";
-    $("notice").textContent="Plane flew away! Place your next bet to fly again.";
+    const cp=Number(data.crashPoint||lastMultiplier);
+    $("multiplier").innerHTML=`${cp.toFixed(2)}<span>×</span>`;
+    $("flight-status").textContent=`FLEW AWAY AT ${cp.toFixed(2)}×`;
+    $("notice").textContent=`Plane flew away at ${cp.toFixed(2)}×! Place your next bet to fly again.`;
     syncAviatorLaunchButton();
     await loadHistory();
   }catch(err){$("notice").textContent=err.message;}
@@ -747,14 +755,14 @@ $("launch").addEventListener("click",async()=>{
     const id=activeRound.id;
     try{
       const data=await api(`/api/rounds/${encodeURIComponent(id)}/cashout`,{method:"POST",body:"{}"});
-      activeRound=null;cancelAnimationFrame(animationFrame);stopEngine();
+      activeRound=null;cancelAnimationFrame(animationFrame);stopRoundCheck();stopEngine();
       if(data.user)setUser(data.user);
       $("flight-status").textContent=`CASHED OUT AT ${data.cashout.toFixed(2)}× · WON KSh ${fmt(data.payout)}`;
       $("notice").textContent=`Cashed out at ${data.cashout.toFixed(2)}×! Won KSh ${fmt(data.payout)}.`;
       syncAviatorLaunchButton();
       await loadHistory();
     }catch(err){
-      activeRound=null;cancelAnimationFrame(animationFrame);stopEngine();showFlyAway();
+      activeRound=null;cancelAnimationFrame(animationFrame);stopRoundCheck();stopEngine();showFlyAway();
       $("notice").textContent=err.message;
       syncAviatorLaunchButton();
       await loadHistory();
