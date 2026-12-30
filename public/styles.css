@@ -829,3 +829,15 @@ body.theme-light .simple-code-input{background:#eef3f7;color:#111c24;border-colo
 .legal-modal-body h4{margin:8px 0 2px;font-size:14px;color:var(--gold);text-transform:uppercase;letter-spacing:.04em}
 .legal-modal-body p,.legal-modal-body ul{margin:0;color:var(--muted)}
 .legal-modal-body ul{padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.pw-wrap{position:relative;display:flex;align-items:center}
+.pw-wrap input{width:100%;padding-right:64px}
+.pw-toggle{position:absolute;right:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--text);border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer}
+.pw-toggle:hover{border-color:var(--gold);color:var(--gold)}
+body.theme-light .pw-toggle{background:rgba(15,23,42,.06);border-color:rgba(15,23,42,.18);color:#0f172a}
+#support-form textarea,#support-form select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2,rgba(255,255,255,.04));color:var(--text);font:inherit}
+.faq-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.faq-item{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--border)}
+.faq-item strong{display:block;font-size:13.5px;color:var(--text);margin-bottom:4px}
+.faq-item p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.ticket-reply-box{margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(107,183,43,.12);border-left:3px solid #6bb72b;font-size:12.5px;color:var(--text)}
+.admin-integrations-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;margin:12px 0;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);font-size:12.5px}

@@ -51,7 +51,11 @@ services:
         sync: false
       - key: OPERATOR_LEGAL_NAME
         value: MORE BETS
-      # Password Recovery Email (Resend) & optional Kenyan SMS (Africa's Talking)
+      # Password Recovery & Help Desk Email (Brevo free 300/day OR Resend) & optional Kenyan SMS
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: PASSWORD_RESET_FROM_EMAIL

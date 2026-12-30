@@ -306,6 +306,24 @@ CREATE TABLE IF NOT EXISTS mpesa_operation_callbacks (
  received_at INTEGER NOT NULL,
  PRIMARY KEY(operation_type,callback_kind,originator_conversation_id)
 );
+CREATE TABLE IF NOT EXISTS support_tickets (
+ id TEXT PRIMARY KEY,
+ user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+ customer_name TEXT NOT NULL,
+ customer_email TEXT NOT NULL,
+ customer_phone TEXT NOT NULL DEFAULT '',
+ category TEXT NOT NULL,
+ subject TEXT NOT NULL,
+ message TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','answered','resolved')),
+ admin_reply TEXT,
+ replied_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+ replied_at INTEGER,
+ created_at INTEGER NOT NULL,
+ updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS support_tickets_user_idx ON support_tickets(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS support_tickets_status_idx ON support_tickets(status, created_at DESC);
 `);
 // One-time conversion from the old virtual-credit build: discard all simulated
 // balances and round history. No practice credits are represented as cash.
@@ -609,24 +627,79 @@ function reserveSmsDelivery(phone, now=Date.now()) {
   });
   return reserve.immediate();
 }
+function parseEmailFrom(raw) {
+  const s = String(raw || "").trim();
+  const match = s.match(/^(.+?)\s*<([^>]+)>$/);
+  if (match) return { name: match[1].trim(), email: match[2].trim() };
+  return { name: String(process.env.OPERATOR_LEGAL_NAME || "MORE BETS"), email: s || String(process.env.ADMIN_EMAIL || "support@morebets.co.ke") };
+}
+function getEmailProviderStatus() {
+  const brevoKey = String(process.env.BREVO_API_KEY || "").trim();
+  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
+  const fromRaw = String(process.env.EMAIL_FROM || process.env.PASSWORD_RESET_FROM_EMAIL || "").trim();
+  if (brevoKey) {
+    const parsed = parseEmailFrom(fromRaw || process.env.ADMIN_EMAIL || "support@morebets.co.ke");
+    return { configured: true, provider: "Brevo", from: `${parsed.name} <${parsed.email}>`, senderName: parsed.name, senderEmail: parsed.email };
+  }
+  if (resendKey) {
+    const from = fromRaw || "MORE BETS <onboarding@resend.dev>";
+    return { configured: true, provider: "Resend", from };
+  }
+  return { configured: false, provider: "None", from: "" };
+}
+async function sendTransactionalEmail({ to, subject, text }) {
+  const brevoKey = String(process.env.BREVO_API_KEY || "").trim();
+  if (brevoKey) {
+    const info = getEmailProviderStatus();
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": brevoKey, "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        sender: { name: info.senderName, email: info.senderEmail },
+        to: [{ email: to }],
+        subject,
+        textContent: text
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => "");
+      throw new Error(`Brevo email API returned HTTP ${response.status}${errBody ? `: ${errBody.slice(0, 140)}` : ""}`);
+    }
+    return { provider: "Brevo" };
+  }
+  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (resendKey) {
+    const from = String(process.env.EMAIL_FROM || process.env.PASSWORD_RESET_FROM_EMAIL || "MORE BETS <onboarding@resend.dev>").trim();
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, text }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => "");
+      throw new Error(`Resend email API returned HTTP ${response.status}${errBody ? `: ${errBody.slice(0, 140)}` : ""}`);
+    }
+    return { provider: "Resend" };
+  }
+  throw new Error("Email API is not configured. Add BREVO_API_KEY (free 300/day, no domain needed) or RESEND_API_KEY in .env.");
+}
 async function deliverRecoveryCode(channel, destination, code) {
   if(channel==="email") {
-    const apiKey=String(process.env.RESEND_API_KEY||"").trim();
-    const from=String(process.env.PASSWORD_RESET_FROM_EMAIL||"MORE BETS <onboarding@resend.dev>").trim();
-    if(!apiKey) {
+    const emailStatus = getEmailProviderStatus();
+    if(!emailStatus.configured) {
       if(NODE_ENV!=="production") {
         console.log(`[DEV PASSWORD RESET] Email code for ${destination}: ${code}`);
         return;
       }
-      throw new Error("Email recovery delivery is not configured (set RESEND_API_KEY).");
+      throw new Error("Email recovery delivery is not configured (set BREVO_API_KEY or RESEND_API_KEY).");
     }
-    const response=await fetch("https://api.resend.com/emails",{
-      method:"POST",
-      headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
-      body:JSON.stringify({from,to:[destination],subject:"Your MORE BETS password reset code",text:`Your password reset code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this message.`}),
-      signal:AbortSignal.timeout(10000)
+    await sendTransactionalEmail({
+      to: destination,
+      subject: "Your MORE BETS password reset code",
+      text: `Your MORE BETS password reset code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this message.`
     });
-    if(!response.ok) throw new Error(`Email recovery provider returned HTTP ${response.status}.`);
     return;
   }
   const hasSms=Boolean((process.env.AFRICASTALKING_API_KEY&&process.env.AFRICASTALKING_USERNAME)||(process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_FROM_NUMBER));
@@ -1492,13 +1565,121 @@ app.post("/api/demo-wallet/reset", auth, (req, res) => {
   res.json({ user: publicUser(fresh), message: "Demo balance reset to 10,000 PTS (zero cash value)." });
 });
 
+const supportLimiter = createLimiter("support-tickets", 10);
+function serializeTicket(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    customerName: row.customer_name,
+    customerEmail: row.customer_email,
+    customerPhone: row.customer_phone,
+    category: row.category,
+    subject: row.subject,
+    message: row.message,
+    status: row.status,
+    adminReply: row.admin_reply || null,
+    repliedAt: row.replied_at || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+app.post("/api/support/tickets", supportLimiter, (req, res) => {
+  const signedIn = verifyToken(req.cookies.skyline_session);
+  const name = String(req.body?.name || signedIn?.name || "").trim();
+  const email = String(req.body?.email || signedIn?.email || "").trim().toLowerCase();
+  const phone = String(req.body?.phone || signedIn?.phone_number || "").trim().slice(0, 24);
+  const category = String(req.body?.category || "General").trim().slice(0, 48);
+  const subject = String(req.body?.subject || "").trim();
+  const message = String(req.body?.message || "").trim();
+
+  if (name.length < 2 || name.length > 60) return res.status(400).json({ error: "Enter your name (2–60 characters)." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Enter a valid email address so support can reply." });
+  if (subject.length < 3 || subject.length > 120) return res.status(400).json({ error: "Enter a short subject (3–120 characters)." });
+  if (message.length < 8 || message.length > 2000) return res.status(400).json({ error: "Describe your issue (8–2,000 characters)." });
+
+  const id = `SUP-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+  const now = Date.now();
+  db.prepare(`
+    INSERT INTO support_tickets(id,user_id,customer_name,customer_email,customer_phone,category,subject,message,status,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,'open',?,?)
+  `).run(id, signedIn ? signedIn.id : null, name, email, phone, category, subject, message, now, now);
+  audit(req, "support.ticket_created", signedIn ? signedIn.id : null);
+  const row = db.prepare("SELECT * FROM support_tickets WHERE id=?").get(id);
+  res.status(201).json({ ticket: serializeTicket(row), message: `Ticket ${id} received! Our Help Desk team will reply shortly.` });
+});
+app.get("/api/support/tickets", auth, (req, res) => {
+  const rows = db.prepare("SELECT * FROM support_tickets WHERE user_id=? OR customer_email=? ORDER BY created_at DESC LIMIT 30")
+    .all(req.user.id, req.user.email);
+  res.json({ tickets: rows.map(serializeTicket) });
+});
+app.get("/api/admin/support/tickets", auth, admin, (req, res) => {
+  const rows = db.prepare(`
+    SELECT * FROM support_tickets
+    ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END, created_at DESC
+    LIMIT 100
+  `).all();
+  res.json({ tickets: rows.map(serializeTicket) });
+});
+app.post("/api/admin/support/tickets/:id/reply", financialActionLimiter, auth, admin, async (req, res) => {
+  const reply = String(req.body?.reply || "").trim();
+  const nextStatus = req.body?.status === "resolved" ? "resolved" : "answered";
+  if (reply.length < 3 || reply.length > 2000) return res.status(400).json({ error: "Enter a reply of 3–2,000 characters." });
+  const row = db.prepare("SELECT * FROM support_tickets WHERE id=?").get(req.params.id);
+  if (!row) return res.status(404).json({ error: "Support ticket not found." });
+  const now = Date.now();
+  db.prepare("UPDATE support_tickets SET admin_reply=?,status=?,replied_by=?,replied_at=?,updated_at=? WHERE id=?")
+    .run(reply, nextStatus, req.user.id, now, now, row.id);
+  audit(req, "admin.support_replied", row.user_id || req.user.id);
+  let emailed = false;
+  if (getEmailProviderStatus().configured && row.customer_email) {
+    try {
+      await sendTransactionalEmail({
+        to: row.customer_email,
+        subject: `Re: [${row.id}] ${row.subject} — MORE BETS Help Desk`,
+        text: `Hi ${row.customer_name},\n\nOur Help Desk replied to your ticket (${row.id}):\n\n${reply}\n\n— MORE BETS Support`
+      });
+      emailed = true;
+    } catch (err) {
+      console.error("Support reply email failed:", err.message);
+    }
+  }
+  const updated = db.prepare("SELECT * FROM support_tickets WHERE id=?").get(row.id);
+  res.json({ ticket: serializeTicket(updated), emailed });
+});
+app.post("/api/admin/test-email", financialActionLimiter, auth, admin, async (req, res) => {
+  const to = String(req.body?.to || req.user.email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ error: "Enter a valid destination email." });
+  try {
+    const out = await sendTransactionalEmail({
+      to,
+      subject: "MORE BETS Email API Test — Working!",
+      text: `Hello! Your MORE BETS transactional email integration is live and working properly via ${getEmailProviderStatus().provider}.`
+    });
+    res.json({ ok: true, message: `Test email sent to ${to} via ${out.provider}!` });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
 app.get("/api/admin/summary",auth,admin,(req,res)=>{
   const users=db.prepare("SELECT COUNT(*) n FROM users").get().n;
   const rounds=db.prepare("SELECT COUNT(*) n FROM rounds").get().n;
   const sportsBets=db.prepare("SELECT COUNT(*) n FROM sports_bets").get().n;
+  const openTickets=db.prepare("SELECT COUNT(*) n FROM support_tickets WHERE status='open'").get().n;
   const credits=db.prepare("SELECT COALESCE(SUM(credits),0) n FROM users").get().n;
   const latest=db.prepare("SELECT id,name,email,role,credits,created_at FROM users ORDER BY id DESC LIMIT 12").all();
-  res.json({users,rounds,sportsBets,credits,latest});
+  const sportsMeta=sportsEngine.getMeta();
+  res.json({
+    users,rounds,sportsBets,openTickets,credits,latest,
+    emailStatus:getEmailProviderStatus(),
+    oddsFeed:{
+      provider:sportsMeta.provider||"espn",
+      configuredProviders:sportsMeta.configuredProviders||[],
+      requestsRemaining:sportsMeta.requestsRemaining??null,
+      hasOddsApiKey:Boolean(String(process.env.ODDS_API_KEY||"").trim()),
+      hasApiFootballKey:Boolean(String(process.env.API_FOOTBALL_KEY||"").trim())
+    }
+  });
 });
 app.post("/api/admin/users/:id/reset-password",financialActionLimiter,auth,admin,async(req,res)=>{
   if(!await adminReauthenticate(req,res))return;

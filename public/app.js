@@ -10,7 +10,7 @@ async function api(url,options={}) {
   return data;
 }
 function switchView(nextView, { updateHash = true } = {}) {
-  const valid=["sports","live","jackpot","games","aviator","my-bets","wallet"];
+  const valid=["sports","live","jackpot","games","aviator","my-bets","wallet","support"];
   const target=valid.includes(nextView)?nextView:"sports";
   currentView=target;
   const domTarget=target==="live"?"sports":target;
@@ -27,6 +27,7 @@ function switchView(nextView, { updateHash = true } = {}) {
   }
   window.scrollTo({top:0,behavior:"instant"});
   if(target==="wallet" && currentUser) loadDeposits();
+  if(target==="support") loadSupportView();
   viewListeners.forEach(fn=>{try{fn(target);}catch{}});
 }
 document.addEventListener("click",e=>{
@@ -799,13 +800,86 @@ $("admin-signout").addEventListener("click",async()=>{
 async function loadAdmin(){
   try{
     const d=await api("/api/admin/summary");
-    $("admin-users").textContent=fmt(d.users);$("admin-rounds").textContent=fmt(d.rounds);$("admin-credits").textContent=fmt(d.credits);
+    if($("admin-users"))$("admin-users").textContent=fmt(d.users);
+    if($("admin-rounds"))$("admin-rounds").textContent=fmt(d.rounds);
+    if($("admin-open-tickets"))$("admin-open-tickets").textContent=String(d.openTickets||0);
+    if($("admin-credits"))$("admin-credits").textContent=fmt(d.credits);
     const sbEl=$("admin-sports-bets");if(sbEl)sbEl.textContent=Number(d.sportsBets||0).toLocaleString("en-KE");
+    const emailEl=$("admin-email-status");
+    if(emailEl){
+      const es=d.emailStatus||{};
+      emailEl.textContent=es.configured?`Email API: ${es.provider} ACTIVE (${es.from})`:"Email API: NOT SET (add BREVO_API_KEY or RESEND_API_KEY)";
+    }
+    const oddsEl=$("admin-odds-status");
+    if(oddsEl){
+      const of=d.oddsFeed||{};
+      const quota=of.requestsRemaining!==null&&of.requestsRemaining!==undefined?` · Quota left: ${of.requestsRemaining}`:"";
+      oddsEl.textContent=`Odds Feed: ${String(of.provider||"espn").toUpperCase()} · Odds API Key: ${of.hasOddsApiKey?"SET":"NOT SET"}${quota}`;
+    }
     $("admin-list").innerHTML=d.latest.map(u=>`<div class="admin-row"><span>${escapeHtml(u.name)} · ${escapeHtml(u.email)}</span><span>${u.role.toUpperCase()} / KSh ${fmt(u.credits)}${u.role!=="admin"?` <button type="button" class="text-button" data-admin-reset-user="${u.id}" data-admin-reset-email="${escapeHtml(u.email)}">Reset Password</button>`:""}</span></div>`).join("");
+    await loadAdminSupportTickets();
     await loadFinanceOps();
     if(window.MoreBets?.loadAdminSports)await window.MoreBets.loadAdminSports();
   }catch{$("admin-list").textContent="Administrator access is required.";}
 }
+async function loadAdminSupportTickets(){
+  const box=$("admin-support-tickets");
+  if(!box)return;
+  try{
+    const {tickets}=await api("/api/admin/support/tickets");
+    box.replaceChildren();
+    if(!tickets.length){box.textContent="No customer help desk tickets yet.";return;}
+    for(const t of tickets){
+      const row=document.createElement("div");
+      row.className="admin-row";
+      row.style.flexDirection="column";
+      row.style.alignItems="stretch";
+      row.style.gap="6px";
+      row.innerHTML=`
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <strong>[${escapeHtml(t.id)}] ${escapeHtml(t.subject)} · <span style="color:var(--gold)">${escapeHtml(t.status.toUpperCase())}</span></strong>
+          <small>${escapeHtml(t.category)} · ${new Date(t.createdAt).toLocaleString()}</small>
+        </div>
+        <small>${escapeHtml(t.customerName)} (${escapeHtml(t.customerEmail)}${t.customerPhone?` · ${escapeHtml(t.customerPhone)}`:""})</small>
+        <div style="font-size:13px">${escapeHtml(t.message)}</div>
+        ${t.adminReply?`<div class="ticket-reply-box"><b>Your Reply:</b> ${escapeHtml(t.adminReply)}</div>`:""}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="button button-outline" data-reply-ticket="${escapeHtml(t.id)}" data-reply-status="answered">${t.adminReply?"Edit Reply":"Reply"}</button>
+          ${t.status!=="resolved"?`<button type="button" class="button button-outline" data-reply-ticket="${escapeHtml(t.id)}" data-reply-status="resolved">Reply &amp; Resolve</button>`:""}
+        </div>
+      `;
+      box.appendChild(row);
+    }
+  }catch(err){box.textContent=err.message;}
+}
+$("admin-support-tickets")?.addEventListener("click",async e=>{
+  const btn=e.target.closest("[data-reply-ticket]");
+  if(!btn)return;
+  const id=btn.dataset.replyTicket;
+  const status=btn.dataset.replyStatus||"answered";
+  const reply=window.prompt(`Enter your Help Desk reply for ticket ${id}:`);
+  if(!reply)return;
+  if($("admin-support-notice"))$("admin-support-notice").textContent="Sending reply…";
+  try{
+    const res=await api(`/api/admin/support/tickets/${encodeURIComponent(id)}/reply`,{
+      method:"POST",body:JSON.stringify({reply,status})
+    });
+    if($("admin-support-notice"))$("admin-support-notice").textContent=`Ticket ${id} updated (${status})${res.emailed?" and emailed to customer!":"."}`;
+    await loadAdminSupportTickets();
+    const sum=await api("/api/admin/summary");
+    if($("admin-open-tickets"))$("admin-open-tickets").textContent=String(sum.openTickets||0);
+  }catch(err){if($("admin-support-notice"))$("admin-support-notice").textContent=err.message;}
+});
+$("admin-test-email-btn")?.addEventListener("click",async()=>{
+  const to=window.prompt("Send test email to:",currentUser?.email||"");
+  if(!to)return;
+  const notice=$("admin-email-notice");
+  if(notice)notice.textContent="Sending test email…";
+  try{
+    const res=await api("/api/admin/test-email",{method:"POST",body:JSON.stringify({to})});
+    if(notice)notice.textContent=res.message||"Test email sent!";
+  }catch(err){if(notice)notice.textContent=err.message;}
+});
 $("admin-list")?.addEventListener("click",async e=>{
   const btn=e.target.closest("[data-admin-reset-user]");
   if(!btn)return;
@@ -1044,7 +1118,81 @@ $("demo-pts-pill")?.addEventListener("click",async()=>{
 });
 
 const initialHash=window.location.hash.replace(/^#/,"");
-switchView(["sports","live","jackpot","games","aviator","my-bets","wallet"].includes(initialHash)?initialHash:"sports",{updateHash:false});
+switchView(["sports","live","jackpot","games","aviator","my-bets","wallet","support"].includes(initialHash)?initialHash:"sports",{updateHash:false});
+
+// Show/Hide Password toggle for all password fields
+document.addEventListener("click",e=>{
+  const btn=e.target.closest("[data-toggle-pw]");
+  if(!btn)return;
+  const input=$(btn.dataset.togglePw);
+  if(!input)return;
+  const showing=input.type==="text";
+  input.type=showing?"password":"text";
+  btn.textContent=showing?"Show":"Hide";
+  btn.setAttribute("aria-label",showing?"Show password":"Hide password");
+});
+
+// Customer Help Desk view logic
+async function loadSupportView(){
+  if(currentUser){
+    if($("sup-name")&&!$("sup-name").value)$("sup-name").value=currentUser.name||"";
+    if($("sup-email")&&!$("sup-email").value)$("sup-email").value=currentUser.email||"";
+    if($("sup-phone")&&!$("sup-phone").value&&currentUser.phoneNumber)$("sup-phone").value=currentUser.phoneNumber;
+  }
+  const box=$("support-my-tickets");
+  if(!box)return;
+  if(!currentUser){
+    box.innerHTML='<p class="fine-print">Sign in to view your support ticket history and Admin replies.</p>';
+    return;
+  }
+  try{
+    const {tickets}=await api("/api/support/tickets");
+    box.replaceChildren();
+    if(!tickets.length){
+      box.innerHTML='<p class="fine-print">No support tickets yet. Submit the form if you need assistance.</p>';
+      return;
+    }
+    for(const t of tickets){
+      const row=document.createElement("div");
+      row.className="deposit-row";
+      row.innerHTML=`
+        <span><strong>${escapeHtml(t.id)}</strong> · ${escapeHtml(t.subject)} · <b>${escapeHtml(t.status.toUpperCase())}</b></span>
+        <small>${escapeHtml(t.category)} · ${new Date(t.createdAt).toLocaleString()}</small>
+        <small>${escapeHtml(t.message)}</small>
+        ${t.adminReply?`<div class="ticket-reply-box"><b>Support Reply:</b> ${escapeHtml(t.adminReply)}</div>`:""}
+      `;
+      box.appendChild(row);
+    }
+  }catch(err){box.textContent=err.message;}
+}
+$("support-form")?.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const notice=$("sup-notice");
+  const btn=$("sup-submit");
+  if(notice)notice.textContent="Submitting your ticket…";
+  if(btn)btn.disabled=true;
+  try{
+    const res=await api("/api/support/tickets",{
+      method:"POST",
+      body:JSON.stringify({
+        name:$("sup-name").value,
+        email:$("sup-email").value,
+        phone:$("sup-phone").value,
+        category:$("sup-category").value,
+        subject:$("sup-subject").value,
+        message:$("sup-message").value
+      })
+    });
+    if(notice)notice.textContent=res.message||"Ticket submitted!";
+    $("sup-subject").value="";
+    $("sup-message").value="";
+    await loadSupportView();
+  }catch(err){
+    if(notice)notice.textContent=err.message;
+  }finally{
+    if(btn)btn.disabled=false;
+  }
+});
 
 function applyTheme(theme){
   const isLight=theme==="light";

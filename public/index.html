@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#121a22">
   <meta name="description" content="MORE BETS — Simple Sportsbook, Jackpots, Aviator, and Games.">
   <title>MORE BETS — Sports Betting, Aviator &amp; Games</title>
-  <link rel="stylesheet" href="/styles.css?v=4">
-  <script src="/app.js?v=4" defer></script>
-  <script src="/sportsbook.js?v=4" defer></script>
-  <script src="/games.js?v=4" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=5">
+  <script src="/app.js?v=5" defer></script>
+  <script src="/sportsbook.js?v=5" defer></script>
+  <script src="/games.js?v=5" defer></script>
 </head>
 <body>
 <!-- ROW 1: CLEAN TOP HEADER -->
@@ -39,6 +39,7 @@
     <button class="nav-tab" type="button" data-view="games">Games <span class="new-pill">New</span></button>
     <button class="nav-tab" type="button" data-view="my-bets">My Bets</button>
     <button class="nav-tab" type="button" data-view="wallet">Wallet</button>
+    <button class="nav-tab" type="button" data-view="support">Help Desk</button>
   </div>
   <div class="sub-nav-right">
     <span id="sb-feed-pill" class="feed-dot-pill"><span class="live-dot"></span> Online</span>
@@ -56,6 +57,7 @@
   <button class="mobile-nav-tab" type="button" data-view="aviator">Aviator</button>
   <button class="mobile-nav-tab" type="button" data-view="games">Games</button>
   <button class="mobile-nav-tab" type="button" data-view="my-bets">My Bets</button>
+  <button class="mobile-nav-tab" type="button" data-view="support">Help</button>
 </nav>
 
 <main>
@@ -646,6 +648,61 @@
       </div>
     </section>
   </section>
+
+  <!-- CUSTOMER HELP DESK VIEW -->
+  <section id="view-support" class="app-view hidden">
+    <section class="wallet-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">24/7 CUSTOMER CARE</p>
+          <h2>Help Desk &amp; Support</h2>
+        </div>
+        <p>Need help with an M-Pesa deposit, withdrawal, bet ticket, or account? Send a ticket below and our team will reply right here.</p>
+      </div>
+
+      <div class="wallet-grid">
+        <div class="deposit-box">
+          <p class="eyebrow">SUBMIT A SUPPORT TICKET</p>
+          <form id="support-form">
+            <div class="field"><label for="sup-name">YOUR NAME</label><input id="sup-name" maxlength="60" required placeholder="John Kamau"></div>
+            <div class="field"><label for="sup-email">EMAIL ADDRESS</label><input id="sup-email" type="email" maxlength="120" required placeholder="you@example.com"></div>
+            <div class="field"><label for="sup-phone">M-PESA PHONE (OPTIONAL)</label><input id="sup-phone" type="tel" maxlength="24" placeholder="0712345678"></div>
+            <div class="field">
+              <label for="sup-category">TOPIC</label>
+              <select id="sup-category">
+                <option value="Deposits & M-Pesa">Deposits &amp; M-Pesa</option>
+                <option value="Withdrawals">Withdrawals</option>
+                <option value="Sportsbook / Bet Settlement">Sportsbook / Bet Settlement</option>
+                <option value="Games & Aviator">Games &amp; Aviator</option>
+                <option value="Account & Password">Account &amp; Password</option>
+                <option value="Responsible Gaming">Responsible Gaming / Self-Exclusion</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="field"><label for="sup-subject">SUBJECT</label><input id="sup-subject" maxlength="120" required placeholder="e.g. M-Pesa deposit receipt not reflecting"></div>
+            <div class="field"><label for="sup-message">HOW CAN WE HELP?</label><textarea id="sup-message" rows="4" maxlength="2000" required placeholder="Include your ticket ID, M-Pesa receipt code, or phone number so we can resolve it fast…"></textarea></div>
+            <button id="sup-submit" class="btn-lime full" type="submit">Send Support Ticket</button>
+            <p id="sup-notice" class="notice" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div class="deposit-box">
+          <p class="eyebrow">QUICK ANSWERS (FAQ)</p>
+          <div class="faq-list">
+            <div class="faq-item"><strong>How fast are M-Pesa deposits?</strong><p>Instant! Enter your phone number &amp; amount in Wallet, enter your M-Pesa PIN on your phone, and your KSh balance updates automatically.</p></div>
+            <div class="faq-item"><strong>How long do withdrawals take?</strong><p>Every withdrawal request is reviewed and approved by our Admin team before M-Pesa pays out directly to your phone number.</p></div>
+            <div class="faq-item"><strong>When do sports bets settle?</strong><p>All bets settle automatically from official full-time match results. Cancelled or abandoned matches are voided (odds 1.00).</p></div>
+            <div class="faq-item"><strong>Forgot your password?</strong><p>Click <b>Sign in → Forgot password?</b> to get a 6-digit reset code by Email or SMS, or submit a Help Desk ticket and an Admin can help.</p></div>
+          </div>
+          <hr style="margin:16px 0;border-color:rgba(255,255,255,.08)">
+          <p class="eyebrow">MY SUPPORT TICKETS</p>
+          <div id="support-my-tickets" class="deposit-history">
+            <p class="fine-print">Sign in to view your support ticket history and replies.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
 </main>
 
 <footer>
@@ -653,6 +710,8 @@
   <div class="footer-center">
     <p id="footer-compliance-text">18+ Play Responsibly. Demo PTS have zero cash value; real-money wagering remains locked until configured in .env.</p>
     <div class="footer-legal-links">
+      <button type="button" class="footer-legal-link" data-view="support">Help Desk</button>
+      <span>·</span>
       <button type="button" class="footer-legal-link" data-legal-doc="terms">Terms &amp; Conditions</button>
       <span>·</span>
       <button type="button" class="footer-legal-link" data-legal-doc="privacy">Privacy Policy</button>
@@ -695,7 +754,7 @@
       <div id="name-field" class="field hidden"><label for="name">YOUR NAME</label><input id="name" maxlength="48" autocomplete="name"></div>
       <div class="field"><label for="email">EMAIL</label><input id="email" type="email" required autocomplete="email"></div>
       <div id="phone-field" class="field hidden"><label for="phone">PHONE (OPTIONAL)</label><input id="phone" type="tel" autocomplete="tel" placeholder="+254712345678"></div>
-      <div class="field"><label for="password">PASSWORD</label><input id="password" type="password" required minlength="10" autocomplete="current-password"></div>
+      <div class="field"><label for="password">PASSWORD</label><div class="pw-wrap"><input id="password" type="password" required minlength="10" autocomplete="current-password"><button type="button" class="pw-toggle" data-toggle-pw="password" aria-label="Show password">Show</button></div></div>
       <p id="auth-error" class="notice"></p>
       <button class="btn-lime full" type="submit" id="auth-submit">Sign in</button>
       <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
@@ -710,8 +769,8 @@
       <form id="recovery-reset-form" class="hidden">
         <p id="recovery-reset-notice" class="notice" aria-live="polite"></p>
         <div class="field"><label for="recovery-code">6-DIGIT CODE</label><input id="recovery-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
-        <div class="field"><label for="recovery-new-password">NEW PASSWORD</label><input id="recovery-new-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
-        <div class="field"><label for="recovery-confirm-password">CONFIRM PASSWORD</label><input id="recovery-confirm-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
+        <div class="field"><label for="recovery-new-password">NEW PASSWORD</label><div class="pw-wrap"><input id="recovery-new-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"><button type="button" class="pw-toggle" data-toggle-pw="recovery-new-password" aria-label="Show password">Show</button></div></div>
+        <div class="field"><label for="recovery-confirm-password">CONFIRM PASSWORD</label><div class="pw-wrap"><input id="recovery-confirm-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"><button type="button" class="pw-toggle" data-toggle-pw="recovery-confirm-password" aria-label="Show password">Show</button></div></div>
         <p id="recovery-error" class="notice" aria-live="polite"></p>
         <button class="btn-lime full" type="submit">Reset password</button>
         <button id="recovery-back" class="text-button" type="button">Back</button>
@@ -730,7 +789,7 @@
     <p id="phone-status" class="form-note">Verify your phone number for SMS recovery &amp; M-Pesa.</p>
     <form id="phone-request-form">
       <div class="field"><label for="settings-phone">PHONE NUMBER</label><input id="settings-phone" type="tel" required autocomplete="tel" placeholder="+254712345678"></div>
-      <div class="field"><label for="phone-current-password">CURRENT PASSWORD</label><input id="phone-current-password" type="password" required autocomplete="current-password"></div>
+      <div class="field"><label for="phone-current-password">CURRENT PASSWORD</label><div class="pw-wrap"><input id="phone-current-password" type="password" required autocomplete="current-password"><button type="button" class="pw-toggle" data-toggle-pw="phone-current-password" aria-label="Show password">Show</button></div></div>
       <p id="phone-request-notice" class="notice" aria-live="polite"></p>
       <button class="btn-lime full" type="submit">Send verification code</button>
     </form>
@@ -744,9 +803,9 @@
     <hr>
     <h3>Change password</h3>
     <form id="password-form">
-      <div class="field"><label for="current-password">CURRENT PASSWORD</label><input id="current-password" type="password" required autocomplete="current-password"></div>
-      <div class="field"><label for="new-password">NEW PASSWORD</label><input id="new-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
-      <div class="field"><label for="confirm-password">CONFIRM PASSWORD</label><input id="confirm-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"></div>
+      <div class="field"><label for="current-password">CURRENT PASSWORD</label><div class="pw-wrap"><input id="current-password" type="password" required autocomplete="current-password"><button type="button" class="pw-toggle" data-toggle-pw="current-password" aria-label="Show password">Show</button></div></div>
+      <div class="field"><label for="new-password">NEW PASSWORD</label><div class="pw-wrap"><input id="new-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"><button type="button" class="pw-toggle" data-toggle-pw="new-password" aria-label="Show password">Show</button></div></div>
+      <div class="field"><label for="confirm-password">CONFIRM PASSWORD</label><div class="pw-wrap"><input id="confirm-password" type="password" minlength="10" maxlength="72" required autocomplete="new-password"><button type="button" class="pw-toggle" data-toggle-pw="confirm-password" aria-label="Show password">Show</button></div></div>
       <p id="password-notice" class="notice" aria-live="polite"></p>
       <button class="btn-lime full" type="submit">Update password</button>
     </form>
@@ -762,9 +821,18 @@
   <div class="admin-stats admin-stats-4">
     <div><small>USERS</small><b id="admin-users">—</b></div>
     <div><small>SPORTS TICKETS</small><b id="admin-sports-bets">—</b></div>
-    <div><small>FLIGHTS</small><b id="admin-rounds">—</b></div>
+    <div><small>OPEN HELP DESK</small><b id="admin-open-tickets">—</b></div>
     <div><small>WALLET (KSh)</small><b id="admin-credits">—</b></div>
   </div>
+  <div id="admin-integrations-bar" class="admin-integrations-bar">
+    <span id="admin-email-status">Email API: checking…</span>
+    <span id="admin-odds-status">Odds Feed: checking…</span>
+    <button id="admin-test-email-btn" class="button button-outline" type="button">Send Test Email</button>
+  </div>
+  <p id="admin-email-notice" class="notice" aria-live="polite"></p>
+  <h3>Customer Help Desk Tickets</h3>
+  <div id="admin-support-tickets" class="admin-list"></div>
+  <p id="admin-support-notice" class="notice" aria-live="polite"></p>
   <h3>Active matches (settle)</h3>
   <div id="admin-sports-fixtures" class="admin-list"></div>
   <p id="admin-sports-notice" class="notice" aria-live="polite"></p>
