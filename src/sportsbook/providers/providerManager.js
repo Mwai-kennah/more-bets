@@ -2,7 +2,44 @@
 
 const { fetchRealFixtures: fetchEspnFixtures } = require("../liveFeed");
 const { createApiFootballProvider } = require("./apiFootball");
-const { createTheOddsApiProvider } = require("./theOddsApi");
+const { createTheOddsApiProvider, normalizeTeamKey } = require("./theOddsApi");
+
+function matchKeyForFixture(fx) {
+  return `${fx.sport}:${normalizeTeamKey(fx.homeTeam)}|${normalizeTeamKey(fx.awayTeam)}`;
+}
+
+function mergeWithRealOdds(primaryFixtures, oddsFixtures) {
+  const byMatchKey = new Map();
+  for (const ofx of oddsFixtures) {
+    byMatchKey.set(matchKeyForFixture(ofx), ofx);
+  }
+  const seenKeys = new Set();
+  const merged = [];
+  for (const fx of primaryFixtures) {
+    const mk = matchKeyForFixture(fx);
+    seenKeys.add(mk);
+    const oddsMatch = byMatchKey.get(mk);
+    if (oddsMatch && (!fx.oddsSource || /model|espn/i.test(fx.oddsSource))) {
+      merged.push({
+        ...fx,
+        baseHomeProb: oddsMatch.baseHomeProb,
+        baseDrawProb: oddsMatch.baseDrawProb,
+        markets: oddsMatch.markets,
+        oddsSource: oddsMatch.oddsSource
+      });
+    } else {
+      merged.push(fx);
+    }
+  }
+  for (const ofx of oddsFixtures) {
+    const mk = matchKeyForFixture(ofx);
+    if (!seenKeys.has(mk)) {
+      seenKeys.add(mk);
+      merged.push(ofx);
+    }
+  }
+  return merged;
+}
 
 function resolveProviderConfig(env = process.env) {
   const mode = String(env.SPORTS_PROVIDER || "auto").trim().toLowerCase();
@@ -61,24 +98,24 @@ function createProviderManager(options = {}) {
   }
 
   async function sync({ fetcher = global.fetch, feeds, timeoutMs = 12000, now = Date.now(), targetDate = null } = {}) {
-    // 1. Combined API-Football + The Odds API with automatic ESPN fallback
+    // 1. Combined API-Football + The Odds API (ALL sports including football!) with automatic ESPN live enrichment
     if (config.active === "api-football+the-odds-api" && apiFootball && theOddsApi) {
-      const [fbRes, otherRes] = await Promise.allSettled([
+      const [fbRes, oddsRes] = await Promise.allSettled([
         now < apiFootballCooldownUntil
           ? Promise.reject(new Error(apiFootballLastReason || "API-Football cooling down"))
           : apiFootball.fetchFixtures({ fetcher, timeoutMs, now, targetDate }),
-        theOddsApi.fetchFixtures({ fetcher, timeoutMs, now, sportsFilter: ["basketball", "tennis", "rugby"] })
+        theOddsApi.fetchFixtures({ fetcher, timeoutMs, now })
       ]);
-      const fixtures = [];
+      const apiFootballFixtures = [];
+      const oddsApiFixtures = [];
       let succeededFeeds = 0;
       let failedFeeds = 0;
       let requestsRemaining = null;
       const errors = [];
 
       if (fbRes.status === "fulfilled" && fbRes.value.fixtures.length > 0) {
-        fixtures.push(...fbRes.value.fixtures);
+        apiFootballFixtures.push(...fbRes.value.fixtures);
         succeededFeeds += 1;
-        if (fbRes.value.requestsRemaining !== null) requestsRemaining = fbRes.value.requestsRemaining;
       } else {
         failedFeeds += 1;
         const msg = fbRes.status === "rejected" ? (fbRes.reason?.message || "API-Football unavailable") : "No active API-Football fixtures";
@@ -89,25 +126,30 @@ function createProviderManager(options = {}) {
         }
       }
 
-      if (otherRes.status === "fulfilled" && otherRes.value.fixtures.length > 0) {
-        fixtures.push(...otherRes.value.fixtures);
+      if (oddsRes.status === "fulfilled" && oddsRes.value.fixtures.length > 0) {
+        oddsApiFixtures.push(...oddsRes.value.fixtures);
         succeededFeeds += 1;
-        if (requestsRemaining === null && otherRes.value.requestsRemaining !== null) {
-          requestsRemaining = otherRes.value.requestsRemaining;
+        if (oddsRes.value.requestsRemaining !== null) {
+          requestsRemaining = oddsRes.value.requestsRemaining;
         }
       } else {
         failedFeeds += 1;
-        errors.push(otherRes.status === "rejected" ? (otherRes.reason?.message || "The Odds API unavailable") : "No Odds API fixtures");
+        errors.push(oddsRes.status === "rejected" ? (oddsRes.reason?.message || "The Odds API unavailable") : "No Odds API fixtures");
       }
 
       if (succeededFeeds === 0) {
         return runEspnFallback({ fetcher, feeds, timeoutMs, targetDate, fallbackReason: errors.join("; ") });
       }
 
+      // Overlay real bookmaker odds from The Odds API onto any API-Football matches, and include all Odds API football + NBA + tennis matches
+      const fixtures = apiFootballFixtures.length > 0
+        ? mergeWithRealOdds(apiFootballFixtures, oddsApiFixtures)
+        : oddsApiFixtures;
+
       return {
         fixtures,
-        source: "API-Football + The Odds API",
-        provider: config.active,
+        source: apiFootballFixtures.length > 0 ? "API-Football + The Odds API (Live Bookmakers)" : "The Odds API (Live Bookmakers)",
+        provider: apiFootballFixtures.length > 0 ? config.active : "the-odds-api",
         configuredProviders: config.configuredProviders,
         succeededFeeds,
         failedFeeds,

@@ -77,12 +77,34 @@ function applyOddsApiMarkets(markets, sport, odds) {
   });
 }
 
+const TOP_ODDS_LEAGUES = [
+  "soccer_epl",
+  "soccer_spain_la_liga",
+  "soccer_germany_bundesliga",
+  "soccer_italy_serie_a",
+  "soccer_france_ligue_one",
+  "soccer_uefa_champs_league",
+  "basketball_nba"
+];
+
+function normalizeTeamKey(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/\b(fc|cf|sc|ac|afc|bc|club|de|cd|ud|rc|as|ss|us|sv|vfb|tsg|rb|fsv|bsc|fk|sk|united|utd)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 function createTheOddsApiProvider(config) {
   const baseUrl = (config.baseUrl || "https://api.the-odds-api.com/v4").replace(/\/+$/, "");
-  const regions = config.regions || "eu,uk";
+  const primaryRegion = String(config.regions || "eu").split(",")[0].trim() || "eu";
+  const leagueCacheTtlMs = 15 * 60 * 1000;
+  let cachedLeagueEvents = [];
+  let cachedLeagueFetchedAt = 0;
+  let cachedLeagueRemaining = null;
 
   async function fetchFixtures({ fetcher = global.fetch, timeoutMs = 12000, now = Date.now(), sportsFilter = null } = {}) {
-    const oddsUrl = `${baseUrl}/sports/upcoming/odds?apiKey=${encodeURIComponent(config.apiKey)}&regions=${encodeURIComponent(regions)}&markets=h2h,totals&oddsFormat=decimal`;
+    const oddsUrl = `${baseUrl}/sports/upcoming/odds?apiKey=${encodeURIComponent(config.apiKey)}&regions=${encodeURIComponent(primaryRegion)}&markets=h2h,totals&oddsFormat=decimal`;
     const scoresUrl = `${baseUrl}/sports/upcoming/scores?apiKey=${encodeURIComponent(config.apiKey)}&daysFrom=1`;
 
     const [oddsRes, scoresRes] = await Promise.all([
@@ -96,8 +118,34 @@ function createTheOddsApiProvider(config) {
     }
 
     const remainingHeader = oddsRes.headers?.get?.("x-requests-remaining");
-    const requestsRemaining = remainingHeader !== null && remainingHeader !== undefined ? Number(remainingHeader) : null;
+    let requestsRemaining = remainingHeader !== null && remainingHeader !== undefined ? Number(remainingHeader) : cachedLeagueRemaining;
     const oddsEvents = await oddsRes.json();
+
+    // Fetch top football & NBA leagues (1 credit each, cached 15 mins to preserve free-tier quota)
+    if (now - cachedLeagueFetchedAt > leagueCacheTtlMs) {
+      const leagueResults = await Promise.allSettled(
+        TOP_ODDS_LEAGUES.map(async sportKey => {
+          const u = `${baseUrl}/sports/${encodeURIComponent(sportKey)}/odds?apiKey=${encodeURIComponent(config.apiKey)}&regions=${encodeURIComponent(primaryRegion)}&markets=h2h&oddsFormat=decimal`;
+          const r = await fetcher(u, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
+          const rem = r.headers?.get?.("x-requests-remaining");
+          if (rem !== null && rem !== undefined && Number.isFinite(Number(rem))) {
+            cachedLeagueRemaining = Number(rem);
+          }
+          if (!r.ok) return [];
+          const arr = await r.json().catch(() => []);
+          return Array.isArray(arr) ? arr : [];
+        })
+      );
+      const freshLeagueEvents = [];
+      for (const lr of leagueResults) {
+        if (lr.status === "fulfilled" && Array.isArray(lr.value)) {
+          freshLeagueEvents.push(...lr.value);
+        }
+      }
+      cachedLeagueEvents = freshLeagueEvents;
+      cachedLeagueFetchedAt = now;
+      if (cachedLeagueRemaining !== null) requestsRemaining = cachedLeagueRemaining;
+    }
 
     const scoresById = new Map();
     if (scoresRes && scoresRes.ok) {
@@ -108,6 +156,9 @@ function createTheOddsApiProvider(config) {
     }
 
     const mergedEvents = new Map();
+    for (const ev of cachedLeagueEvents) {
+      if (ev?.id) mergedEvents.set(String(ev.id), ev);
+    }
     for (const ev of (Array.isArray(oddsEvents) ? oddsEvents : [])) {
       if (ev?.id) mergedEvents.set(String(ev.id), ev);
     }
@@ -208,5 +259,6 @@ function createTheOddsApiProvider(config) {
 module.exports = {
   createTheOddsApiProvider,
   mapOddsApiSport,
-  extractBookmakerOdds
+  extractBookmakerOdds,
+  normalizeTeamKey
 };
