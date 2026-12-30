@@ -19,7 +19,7 @@ function mergeWithRealOdds(primaryFixtures, oddsFixtures) {
     const mk = matchKeyForFixture(fx);
     seenKeys.add(mk);
     const oddsMatch = byMatchKey.get(mk);
-    if (oddsMatch && (!fx.oddsSource || /model|espn/i.test(fx.oddsSource))) {
+    if (oddsMatch && (!fx.oddsSource || !/bookmaker/i.test(fx.oddsSource))) {
       merged.push({
         ...fx,
         baseHomeProb: oddsMatch.baseHomeProb,
