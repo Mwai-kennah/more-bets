@@ -899,9 +899,10 @@
       for (const tk of data.recent) {
         const row = document.createElement("div");
         row.className = "admin-row";
+        const unit = tk.mode === "real" ? `KSh ${tk.stake}` : `${tk.stake} PTS`;
         row.innerHTML = `
           <span>${MB.escapeHtml(tk.id)} · ${MB.escapeHtml(tk.name)} (${MB.escapeHtml(tk.email)}) · ${tk.bet_type.toUpperCase()}</span>
-          <span>${tk.stake} PTS @ ${Number(tk.total_odds).toFixed(2)}× · ${tk.status.toUpperCase()}</span>
+          <span>${unit} @ ${Number(tk.total_odds).toFixed(2)}× · ${tk.status.toUpperCase()}</span>
         `;
         tkBox.appendChild(row);
       }
@@ -1246,13 +1247,21 @@
   function renderJackpotCard() {
     const box = $("jp-matches-list");
     if (!box || !jackpotCard) return;
+    const isReal = Boolean(MB.getPlatformConfig?.()?.realWageringEnabled);
+    const fmtAmt = n => isReal ? `KSh ${Number(n).toLocaleString("en-KE")}` : `${Number(n).toLocaleString("en-KE")} PTS`;
     $("jp-title").textContent = jackpotCard.title;
-    $("jp-grand-prize").textContent = `${jackpotCard.grandPrizePts.toLocaleString("en-KE")} PTS`;
+    $("jp-grand-prize").textContent = fmtAmt(jackpotCard.grandPrizePts);
+    if ($("jp-prize-eyebrow")) $("jp-prize-eyebrow").textContent = isReal ? "GRAND PRIZE (KSh)" : "GRAND PRIZE (DEMO)";
+    if ($("jp-entry-note")) $("jp-entry-note").textContent = `Entry: ${fmtAmt(jackpotCard.stakePts)}`;
+    if ($("jp-submit-btn")) $("jp-submit-btn").textContent = `Place Jackpot Bet (${fmtAmt(jackpotCard.stakePts)})`;
+    if ($("jp-intro-text")) {
+      $("jp-intro-text").innerHTML = `Pick <strong>1</strong> (Home), <strong>X</strong> (Draw), or <strong>2</strong> (Away) for each match — or tap <strong>Auto Pick</strong> to fill instantly! Entry: <strong>${fmtAmt(jackpotCard.stakePts)}</strong>.`;
+    }
 
     const tiersBox = $("jp-tiers");
     if (tiersBox) {
       tiersBox.innerHTML = jackpotCard.tiers.map(t =>
-        `<div class="jp-tier-chip"><small>${MB.escapeHtml(t.label)}</small><b>${t.payoutPts.toLocaleString("en-KE")} PTS</b></div>`
+        `<div class="jp-tier-chip"><small>${MB.escapeHtml(t.label)}</small><b>${fmtAmt(t.payoutPts)}</b></div>`
       ).join("");
     }
 
@@ -1312,22 +1321,24 @@
       }
       box.replaceChildren();
       for (const entry of data.entries) {
+        const isRealEntry = entry.mode === "real";
+        const fmtEntry = n => isRealEntry ? `KSh ${Number(n).toLocaleString("en-KE")}` : `${Number(n).toLocaleString("en-KE")} PTS`;
         const card = document.createElement("article");
         card.className = "ticket-card";
         card.innerHTML = `
           <div class="ticket-head">
-            <div><span class="ticket-id">${MB.escapeHtml(entry.id)}</span><span class="ticket-type">${entry.totalMatches}-MATCH JACKPOT</span></div>
+            <div><span class="ticket-id">${MB.escapeHtml(entry.id)}</span><span class="ticket-type">${entry.totalMatches}-MATCH JACKPOT${isRealEntry ? " · KSh" : ""}</span></div>
             <span class="status-pill ${entry.status === "open" ? "status-open" : entry.payout > 0 ? "status-won" : "status-lost"}">${entry.status === "open" ? "OPEN" : `${entry.correctCount}/${entry.totalMatches} CORRECT`}</span>
           </div>
           <div class="jp-entry-picks">
             ${entry.picks.map(p => `<span class="jp-pick-chip ${p.outcome || ""}">${MB.escapeHtml(p.matchLabel.split(" vs ")[0].slice(0, 10))}: <b>${MB.escapeHtml(p.pickLabel)}</b></span>`).join("")}
           </div>
           <div class="ticket-totals">
-            <div><small>STAKE</small><b>${entry.stake} PTS</b></div>
+            <div><small>STAKE</small><b>${fmtEntry(entry.stake)}</b></div>
             <div><small>SCORE</small><b>${entry.correctCount ?? "—"} / ${entry.totalMatches}</b></div>
-            <div><small>PAYOUT</small><b class="${entry.payout > 0 ? "result-good" : ""}">${entry.payout.toLocaleString("en-KE")} PTS</b></div>
+            <div><small>PAYOUT</small><b class="${entry.payout > 0 ? "result-good" : ""}">${fmtEntry(entry.payout)}</b></div>
           </div>
-          ${entry.status === "open" ? `<div class="ticket-actions"><button type="button" class="button button-dark" data-jp-simulate="${MB.escapeHtml(entry.id)}">Simulate Jackpot Results</button></div>` : ""}
+          ${entry.status === "open" && !isRealEntry ? `<div class="ticket-actions"><button type="button" class="button button-dark" data-jp-simulate="${MB.escapeHtml(entry.id)}">Simulate Jackpot Results</button></div>` : ""}
         `;
         box.appendChild(card);
       }

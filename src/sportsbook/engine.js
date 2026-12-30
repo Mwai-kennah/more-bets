@@ -165,6 +165,7 @@ function initSportsbookSchema(db) {
   const betSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sports_bets'").get()?.sql || "";
   if (betSql.includes("CHECK(mode IN ('demo'))")) {
     db.pragma("foreign_keys = OFF");
+    db.pragma("legacy_alter_table = ON");
     db.transaction(() => {
       db.exec(`
         ALTER TABLE sports_bets RENAME TO sports_bets_old;
@@ -188,6 +189,41 @@ function initSportsbookSchema(db) {
         SELECT id,user_id,bet_type,mode,stake,total_odds,boost_percent,potential_payout,payout,status,created_at,settled_at FROM sports_bets_old;
         DROP TABLE sports_bets_old;
         CREATE INDEX IF NOT EXISTS sports_bets_user_created ON sports_bets(user_id, created_at DESC);
+      `);
+    })();
+    db.pragma("legacy_alter_table = OFF");
+    db.pragma("foreign_keys = ON");
+  }
+
+  // Self-heal sports_bet_legs if an earlier SQLite RENAME rewrote its FK to sports_bets_old
+  const legsSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sports_bet_legs'").get()?.sql || "";
+  if (legsSql.includes("sports_bets_old")) {
+    db.pragma("foreign_keys = OFF");
+    db.transaction(() => {
+      db.exec(`
+        ALTER TABLE sports_bet_legs RENAME TO sports_bet_legs_broken;
+        CREATE TABLE sports_bet_legs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          bet_id TEXT NOT NULL REFERENCES sports_bets(id) ON DELETE CASCADE,
+          fixture_id TEXT NOT NULL,
+          sport TEXT NOT NULL,
+          league TEXT NOT NULL,
+          match_label TEXT NOT NULL,
+          market_key TEXT NOT NULL,
+          market_name TEXT NOT NULL,
+          selection_key TEXT NOT NULL,
+          selection_label TEXT NOT NULL,
+          odds REAL NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','won','lost','void')),
+          result_score TEXT
+        );
+        INSERT INTO sports_bet_legs(id,bet_id,fixture_id,sport,league,match_label,market_key,market_name,selection_key,selection_label,odds,status,result_score)
+        SELECT id,bet_id,fixture_id,sport,league,match_label,market_key,market_name,selection_key,selection_label,odds,status,result_score
+        FROM sports_bet_legs_broken
+        WHERE bet_id IN (SELECT id FROM sports_bets);
+        DROP TABLE sports_bet_legs_broken;
+        CREATE INDEX IF NOT EXISTS sports_bet_legs_bet ON sports_bet_legs(bet_id);
+        CREATE INDEX IF NOT EXISTS sports_bet_legs_fixture ON sports_bet_legs(fixture_id, status);
       `);
     })();
     db.pragma("foreign_keys = ON");
@@ -1152,7 +1188,7 @@ function createSportsbookEngine(db, options = {}) {
       FROM sports_bets
     `).get();
     const recent = db.prepare(`
-      SELECT b.id, b.bet_type, b.stake, b.total_odds, b.potential_payout, b.payout, b.status, b.created_at, u.name, u.email
+      SELECT b.id, b.bet_type, b.mode, b.stake, b.total_odds, b.potential_payout, b.payout, b.status, b.created_at, u.name, u.email
       FROM sports_bets b
       JOIN users u ON u.id = b.user_id
       ORDER BY b.created_at DESC

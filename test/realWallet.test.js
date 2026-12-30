@@ -315,3 +315,56 @@ test("Instant Casino Games debit and credit real KSh wallet via real_wallet_ledg
   assert.ok(ledger.some(e => e.category === "casino_game" && e.entry_type === "stake_debit"));
   assert.ok(ledger.some(e => e.category === "casino_game" && e.entry_type === "payout_credit"));
 });
+
+test("legacy demo-only sports_bets migration preserves sports_bet_legs FK cleanly", async () => {
+  const db = createTestDb(1000);
+  // Simulate an old database created before real-money mode existed
+  db.exec(`
+    CREATE TABLE sports_bets (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      bet_type TEXT NOT NULL CHECK(bet_type IN ('single','multi')),
+      mode TEXT NOT NULL DEFAULT 'demo' CHECK(mode IN ('demo')),
+      stake INTEGER NOT NULL CHECK(stake > 0),
+      total_odds REAL NOT NULL,
+      boost_percent INTEGER NOT NULL DEFAULT 0,
+      potential_payout INTEGER NOT NULL,
+      payout INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','won','lost','void','cashed_out')),
+      created_at INTEGER NOT NULL,
+      settled_at INTEGER
+    );
+    CREATE TABLE sports_bet_legs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bet_id TEXT NOT NULL REFERENCES sports_bets(id) ON DELETE CASCADE,
+      fixture_id TEXT NOT NULL,
+      sport TEXT NOT NULL,
+      league TEXT NOT NULL,
+      match_label TEXT NOT NULL,
+      market_key TEXT NOT NULL,
+      market_name TEXT NOT NULL,
+      selection_key TEXT NOT NULL,
+      selection_label TEXT NOT NULL,
+      odds REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','won','lost','void')),
+      result_score TEXT
+    );
+  `);
+
+  const wallet = createRealWallet(db, {
+    env: { REAL_WAGERING_ENABLED: "true", BCLB_LICENSE_NUMBER: "PG416104" }
+  });
+  const engine = createSportsbookEngine(db, {
+    realWallet: wallet,
+    fetcher: createMockFetcher([makeMockEspnEvent({ id: "8801", home: "Arsenal", away: "Chelsea", state: "pre" })])
+  });
+  await engine.syncFromLiveFeed();
+  const fx = engine.listFixtures({ status: "all" })[0];
+  const placed = engine.placeBet(1, {
+    stake: 100,
+    selections: [{ fixtureId: fx.id, marketKey: "1X2", selectionKey: "1" }]
+  }, { mode: "real" });
+  assert.ok(!placed.error, placed.error);
+  assert.equal(placed.bet.legs.length, 1);
+  assert.equal(wallet.getCredits(1), 900);
+});
