@@ -142,9 +142,14 @@ function createProviderManager(options = {}) {
       }
 
       // Overlay real bookmaker odds from The Odds API onto any API-Football matches, and include all Odds API football + NBA + tennis matches
-      const fixtures = apiFootballFixtures.length > 0
+      const merged = apiFootballFixtures.length > 0
         ? mergeWithRealOdds(apiFootballFixtures, oddsApiFixtures)
         : oddsApiFixtures;
+
+      // Hide unpriced minor/youth matches that have no real bookmaker odds (eliminates flat 2.25 placeholders!)
+      const hasRealOdds = fx => fx.status === "finished" || /bookmaker|odds api|pinnacle|unibet|bet365|draftkings|fanduel|william|betway/i.test(fx.oddsSource || "");
+      const pricedOnly = merged.filter(hasRealOdds);
+      const fixtures = pricedOnly.length > 0 ? pricedOnly : merged;
 
       return {
         fixtures,

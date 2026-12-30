@@ -84,6 +84,12 @@ const TOP_ODDS_LEAGUES = [
   "soccer_italy_serie_a",
   "soccer_france_ligue_one",
   "soccer_uefa_champs_league",
+  "soccer_uefa_europa_league",
+  "soccer_efl_champ",
+  "soccer_netherlands_eredivisie",
+  "soccer_portugal_primeira_liga",
+  "soccer_turkey_super_league",
+  "soccer_spl",
   "basketball_nba"
 ];
 
@@ -98,7 +104,7 @@ function normalizeTeamKey(name) {
 function createTheOddsApiProvider(config) {
   const baseUrl = (config.baseUrl || "https://api.the-odds-api.com/v4").replace(/\/+$/, "");
   const primaryRegion = String(config.regions || "eu").split(",")[0].trim() || "eu";
-  const leagueCacheTtlMs = 15 * 60 * 1000;
+  const leagueCacheTtlMs = 30 * 60 * 1000;
   let cachedLeagueEvents = [];
   let cachedLeagueFetchedAt = 0;
   let cachedLeagueRemaining = null;
@@ -205,6 +211,7 @@ function createTheOddsApiProvider(config) {
       }
 
       const odds = extractBookmakerOdds(ev);
+      if (!odds && !completed) continue;
       let baseHomeProb = sport === "football" ? 0.42 : 0.5;
       let baseDrawProb = sport === "football" ? 0.28 : sport === "rugby" ? 0.05 : 0;
       if (odds?.home && odds?.away) {
